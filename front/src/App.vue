@@ -1,31 +1,17 @@
-
 <script setup>
 import { ref } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
-import './assets/theme.css';
+import { useUserStore } from './stores/user';
 
-// Datos del usuario
-const nom = ref('');
-const color = ref('#10b981');
-
-// Control de pantallas
-const mostrarMenu = ref(true);
-
-// Datos del mapa
+const user = useUserStore();
 const elementsMapa = ref([]);
-
-function entrar(dades) {
-  nom.value = dades.nom;
-  color.value = dades.color;
-  mostrarMenu.value = false;
-}
 </script>
 
 <template>
 
   <!-- PANTALLA 1: LOGIN -->
-  <LoginView v-if="mostrarMenu" @confirmar="entrar" />
+  <LoginView v-if="!user.haEntrat" @confirmar="user.setUsuari" />
 
   <!-- PANTALLA 2: MAPA -->
   <main v-else class="mapa">
@@ -35,7 +21,7 @@ function entrar(dades) {
       <!-- Mapa de Phaser -->
       <section class="juego">
 
-        <h2>Bienvenido, {{ nom }}</h2>
+        <h2>Bienvenido, {{ user.nom }}</h2>
 
         <PhaserCanvas
           @mapa-carregat="elementsMapa = $event"
