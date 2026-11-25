@@ -4,7 +4,7 @@ import { ref } from 'vue';
 const emit = defineEmits(['confirmar']);
 
 const nom = ref('');
-const color = ref('#10b981');
+const color = ref('#00e5ff');
 
 function confirmar() {
   const nomNet = nom.value.trim();
@@ -49,52 +49,58 @@ function confirmar() {
   gap: 15px;
   width: 280px;
   padding: 30px;
-  background-color: #f4f4f4;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 15px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 input[type="text"] {
   width: 100%;
   padding: 12px;
-  border: 1px solid #ccc;
+  background: transparent;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  box-sizing: border-box;
+  color: var(--text);
   font-size: 15px;
   outline: none;
 }
 
+input[type="text"]::placeholder {
+  color: var(--text-dim);
+}
+
 input[type="text"]:focus {
-  border-color: #42b883;
+  border-color: var(--accent);
 }
 
 input[type="color"] {
   width: 100%;
   height: 40px;
-  border: none;
-  cursor: pointer;
+  padding: 0;
+  background: none;
+  border: 1px solid var(--border);
   border-radius: 8px;
+  cursor: pointer;
 }
 
 button {
   width: 100%;
   padding: 12px;
-  background-color: #42b883;
-  color: white;
+  background: var(--accent);
+  color: var(--bg);
   border: none;
   border-radius: 8px;
   font-size: 15px;
   font-weight: bold;
   cursor: pointer;
-  transition: background 0.2s;
 }
 
 button:hover:not(:disabled) {
-  background-color: #369b6f;
+  opacity: 0.85;
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 </style>

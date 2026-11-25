@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
 import {socket} from './services/socket.js';
+import './assets/theme.css';
 
 // Datos del usuario
 const nom = ref('');
@@ -108,78 +109,15 @@ onUnmounted(() => {
 
 </template>
 
-
 <style scoped>
-
-.pantalla {
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 15px;
-  width: 280px;
-  padding: 30px;
-  background-color: #f4f4f4;
-  border-radius: 15px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-input[type="text"] {
-  width: 100%;
-  padding: 12px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  box-sizing: border-box;
-  font-size: 15px;
-  outline: none;
-}
-
-input[type="text"]:focus {
-  border-color: #42b883;
-}
-
-input[type="color"] {
-  width: 100%;
-  height: 40px;
-  border: none;
-  cursor: pointer;
-  border-radius: 8px;
-}
-
-button {
-  width: 100%;
-  padding: 12px;
-  background-color: #42b883;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-size: 15px;
-  font-weight: bold;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-button:hover {
-  background-color: #369b6f;
-}
-
-/* Pantalla del mapa */
-
 .mapa {
   min-height: 100vh;
-  padding: 20px;
-  font-family: sans-serif;
+  padding: 24px;
 }
 
 .contenido {
   display: flex;
-  gap: 20px;
+  gap: 24px;
   align-items: flex-start;
   justify-content: center;
   flex-wrap: wrap;
@@ -190,16 +128,64 @@ button:hover {
   min-width: 300px;
 }
 
+.juego h2 {
+  margin: 0 0 14px;
+  font-size: 1.1rem;
+  color: var(--text-dim);
+}
+
+.nombre {
+  color: var(--accent);
+  text-shadow: var(--glow);
+}
+
+.marco {
+  display: inline-block;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--glow);
+}
+
 .panel {
   min-width: 260px;
-  background-color: #1e293b;
-  color: white;
-  padding: 16px;
-  border-radius: 10px;
+  padding: 18px;
+  background: var(--surface);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--glow);
+}
+
+.panel h3 {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .panel li {
   margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
+.panel strong {
+  color: var(--accent-2);
+}
+
+.cargando {
+  color: var(--text-dim);
+  animation: pulso 1.4s ease-in-out infinite;
+}
+
+@keyframes pulso {
+  50% { opacity: 0.4; }
+}
 </style>
