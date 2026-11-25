@@ -55,11 +55,32 @@ flowchart TD
 
 ### Bocetos de las pantallas
 
-#### [Nombre de la primera pantalla]
+#### 1. Inicio de sesión
 
-[Insertad el boceto e indicad qué información ve el usuario y qué acciones puede realizar.]
+La pantalla tiene un campo para introducir el nombre de usuario y un selector que permite elegir libremente el color del avatar. Al pulsar **Confirmar**, el usuario entra en el lobby.
 
-[Repetid este subapartado para cada pantalla principal.]
+#### 2. Lobby
+
+El lobby es un mapa con dos salas conectadas por un pasillo. El usuario puede mover su avatar libremente por todo el espacio.
+
+- **Sala superior.** Tiene dos zonas marcadas en el suelo. Al situar el avatar sobre la zona de clasificación, se abre un panel desplegable a la derecha con la tabla de clasificación. En el sprint 2, la zona de contacto abrirá un panel desplegable para hacer videollamadas.
+- **Sala inferior.** Cada recuadro representa un juego. Al acercar el avatar a uno de ellos, se abre la pantalla del juego correspondiente.
+- **Chat del lobby.** Permanece abierto en la esquina inferior derecha para que los usuarios puedan leer y enviar mensajes mientras se mueven por el mapa.
+- **Botón Salir.** Permite salir de Pixel Plaza desde el lobby.
+
+#### 3. Pantalla de juego
+
+Al entrar en un juego, se abre un panel con las instrucciones. La partida empieza al cerrarlo. Cada juego tiene sus propias mecánicas, pero todos comparten una estructura similar, con un contador de tiempo o puntuación en la parte superior y un botón para salir del juego.
+
+En **Survivor**, el juego principal del proyecto, los obstáculos se acercan por seis carriles. El jugador solo puede desplazarse horizontalmente, saltando de un carril a otro para esquivarlos. El contador de tiempo se muestra en el centro de la parte superior de la pantalla.
+
+Al terminar la partida, se abre la pantalla de resultados.
+
+#### 4. Pantalla de resultados
+
+En el lado izquierdo se muestra el resultado de la partida, en puntos o en tiempo según el juego, junto con la posición del usuario en la clasificación general. Debajo aparecen los botones **Volver a jugar**, para iniciar otra partida del mismo juego, y **Salir al lobby**, para regresar al mapa.
+
+En el lado derecho se muestra la tabla de clasificación con las puntuaciones del resto de jugadores.
 
 ### Boceto del mapa de Phaser
 
