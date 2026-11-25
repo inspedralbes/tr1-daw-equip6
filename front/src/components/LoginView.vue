@@ -12,6 +12,7 @@ function confirmar() {
 
   emit('confirmar', { nom: nomNet, color: color.value });
 }
+
 </script>
 
 <template>

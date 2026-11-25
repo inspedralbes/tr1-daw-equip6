@@ -27,9 +27,10 @@ io.on('connection', (socket) => {
     } else {
         console.log('Sesión nueva o estado no recuperado');
     }
-     socket.on('User', (data) => {
+    socket.on('User', (data) => {
 
         let nom = data.nom.trim();
+        let color = data.color;
 
         // Comprobar que no esté vacío
         if (nom === '') {
@@ -58,9 +59,10 @@ io.on('connection', (socket) => {
             return;
         }
 
-        // Guardar usuario
+        // Guardar usuario y color
         usuaris.set(socket.id, {
-            nom: nom
+            nom: nom,
+            color: color
         });
 
         socket.emit('UserResposta', {
@@ -68,9 +70,8 @@ io.on('connection', (socket) => {
             missatge: 'Nombre aceptado'
         });
 
-        console.log('Usuario registrado:', nom);
+        console.log('Usuario registrado:', nom, color);
     });
-
     socket.on('disconnect', (reason) => {
         console.log('Cliente desconectado:', socket.id);
         console.log('Motivo:', reason);

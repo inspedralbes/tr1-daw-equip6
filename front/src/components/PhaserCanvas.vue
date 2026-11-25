@@ -2,7 +2,6 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import Phaser from 'phaser';
 import { MapScene } from '../game/MapScene';
-
 const emit = defineEmits(['mapa-carregat', 'canviZona']);
 
 const contenidor = ref(null);

@@ -1,30 +1,54 @@
-
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
-import { socket } from './services/socket.js';
-import { onBeforeMount,onMounted } from 'vue';
+import {socket} from './services/socket.js';
 
-
-onMounted(() => {
-  socket.connect()
-});
 // Datos del usuario
 const nom = ref('');
 const color = ref('#10b981');
 
 // Control de pantallas
 const mostrarMenu = ref(true);
+const mensaje = ref('');
 
 // Datos del mapa
 const elementsMapa = ref([]);
 
+// Conectar al servidor
+onMounted(() => {
+    socket.connect();
+
+    socket.on('UserResposta', (respuesta) => {
+
+        if (respuesta.correcte) {
+            mostrarMenu.value = false;
+            mensaje.value = '';
+        } else {
+            mensaje.value = respuesta.missatge;
+        }
+
+    });
+});
+
+// Enviar usuario al servidor
 function entrar(dades) {
-  nom.value = dades.nom;
-  color.value = dades.color;
-  mostrarMenu.value = false;
+
+    nom.value = dades.nom;
+    color.value = dades.color;
+
+    mensaje.value = '';
+
+    socket.emit('User', {
+        nom: nom.value,
+        color: color.value
+    });
 }
+
+// Limpiar listener
+onUnmounted(() => {
+    socket.off('UserResposta');
+});
 </script>
 
 <template>
