@@ -15,7 +15,7 @@ export class MapScene extends Phaser.Scene {
         const map = this.make.tilemap({
             key: "mapa_plaza"
         });
-
+        this.zones = [];
         // Conectar el tileset con la imagen
         const tileset = map.addTilesetImage('tileset_tiled', 'tiles_plaza');
 
@@ -73,25 +73,30 @@ export class MapScene extends Phaser.Scene {
             // ZONA : Sala de Reunions
 
             if(propietats.tipus === 'zona') {
+                const rect = new Phaser.Geom.Rectangle(
+                    obj.x,
+                    obj.y,
+                    obj.width,
+                    obj.height
+                );
+                this.zones.push({
+                    nom: propietats.nomSala || 'Sala',
+                    rect
+                });
                 this.add.rectangle(
                     cx,
-                    cy,
+                    cy, 
                     obj.width,
                     obj.height,
                     0x10b981,
-                    0.22
-                ).setStrokeStyle(2, 0x10b981);
-
+                    0.18
+                ).setStrokeStyle(1.5, 0x10b981);
                 this.add.text(
                     cx,
-                    cy,
-                    propietats.nomSala || 'Zona',
-                    {
-                        fontSize: '13px',
-                        color: '#a7f3d0'
-                    }
+                    obj.y + 12,
+                    propietats.nomSala || 'Sala',
+                    {fontSize: '11px', color: '#a7f3d0'}
                 ).setOrigin(0.5);
-
                 elementsDetectats.push({
                     tipus: 'Zona',
                     nom: propietats.nomSala || 'Sense nom',
@@ -100,6 +105,8 @@ export class MapScene extends Phaser.Scene {
             }
 
         });
+        
+        this.zonaActual = null; // Guarda la sala donde estamos para detectar cambios
 
         // Enviar los elementos detectados a Vue
         this.game.events.emit('mapa-carregat', elementsDetectats);
@@ -131,6 +138,15 @@ export class MapScene extends Phaser.Scene {
 
         return resultat;
     }
+    
+    comprovarZones() {
+        const peuY = this.avatar.y + 14;
+        const trobada = this.zones.find((z) => Phaser.Geom.Rectangle.Contains(z.rect, this.avatar.x, peuY)) || null;
+        if(trobada?.nom !== this.zonaActual?.nom) {
+            this.zonaActual = trobada;
+            this.game.events.emit('canvi-zona', trobada ? {nom: trobada.nom} : null);
+        }
+    }
 
     update() {
         if(!this.avatar) return;
@@ -155,5 +171,6 @@ export class MapScene extends Phaser.Scene {
         }
         this.etiqueta.setPosition(this.avatar.x, this.avatar.y -30);
 
+        this.comprovarZones();
     }
 }

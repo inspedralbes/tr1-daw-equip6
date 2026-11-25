@@ -3,7 +3,8 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import Phaser from 'phaser';
 import { MapScene } from '../game/MapScene';
 
-const emit = defineEmits(['mapa-carregat', 'canviZona']);
+// Eventos que enviamos a App.vue
+const emit = defineEmits(['mapa-carregat', 'canvi-zona']);
 
 const contenidor = ref(null);
 let game = null;
@@ -15,19 +16,27 @@ onMounted(() => {
         height: 480,
         backgroundColor: '#0f172a',
         pixelArt: true,
+
         physics: {
             default: 'arcade',
-            arcade: {gravity: {y:0}} // el 0 es para la vista zenital
+            arcade: {
+                gravity: { y: 0 }
+            }
         },
+
         parent: contenidor.value,
         scene: [MapScene]
     });
 
-    // Recibimos el evento de MapScene y lo enviamos a App.vue
+    // Recibir los objetos detectados desde MapScene
     game.events.on('mapa-carregat', (elements) => {
         emit('mapa-carregat', elements);
     });
-    game.events.on('canvi-zona', (zona) => emit('canviZona', zona));
+
+    // Recibir la zona actual desde MapScene
+    game.events.on('canvi-zona', (zona) => {
+        emit('canvi-zona', zona);
+    });
 });
 
 onUnmounted(() => {
