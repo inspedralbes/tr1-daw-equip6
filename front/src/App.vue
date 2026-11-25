@@ -1,6 +1,7 @@
 
 <script setup>
 import { ref } from 'vue';
+import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
 import { socket } from './services/socket.js';
 import { onBeforeMount,onMounted } from 'vue';
@@ -19,38 +20,17 @@ const mostrarMenu = ref(true);
 // Datos del mapa
 const elementsMapa = ref([]);
 
-// Confirmar menú
-function confirmar() {
+function entrar(dades) {
+  nom.value = dades.nom;
+  color.value = dades.color;
   mostrarMenu.value = false;
 }
 </script>
 
 <template>
 
-  <!-- PANTALLA 1: MENÚ -->
-  <div v-if="mostrarMenu" class="pantalla">
-
-    <div class="content">
-
-      <input
-        type="text"
-        v-model="nom"
-        placeholder="Introduce tu nombre"
-      >
-
-      <input
-        type="color"
-        v-model="color"
-      >
-
-      <button @click="confirmar">
-        Confirmar
-      </button>
-
-    </div>
-
-  </div>
-
+  <!-- PANTALLA 1: LOGIN -->
+  <LoginView v-if="mostrarMenu" @confirmar="entrar" />
 
   <!-- PANTALLA 2: MAPA -->
   <main v-else class="mapa">
