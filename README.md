@@ -1,16 +1,46 @@
-# transversals
-Esquema mínim de carpetes pels projectes transversals
+# Pixel Plaza G6
 
-És obligatori seguir aquesta estructura tot i que la podeu ampliar.
+## Integrantes
+- Ramses
+- Pau
+- Guery
+- Marc
 
-## Atenció
-Un cop comenceu heu de canviar aquesta explicació amb la corresponent al vostre projecte (utilitzant markdown)
+## Nombre del proyecto
+**Pixel Plaza**
 
-# Aquest fitxer ha de contenir com a mínim:
- * Nom dels integrants
- * Nom del projecte
- * Petita descripció
- * Adreça del gestor de tasques (taiga, jira, trello...)
- * Adreça del prototip gràfic del projecte (Penpot, figma, moqups...)
- * URL de producció (quan la tingueu)
- * Estat: (explicació d'en quin punt està)
+## Descripción del proyecto
+
+Pixel Plaza es una aplicación web multijugador en tiempo real que permite a los usuarios compartir un espacio virtual en 2D.
+
+Cada usuario podrá identificarse, elegir un avatar y moverse por un mapa virtual, donde podrá ver e interactuar con otros jugadores en tiempo real.
+
+Cuando dos o más usuarios se encuentren o se acerquen dentro del espacio virtual, podrán comunicarse mediante videollamadas, audio o chat.
+
+El objetivo es crear un espacio virtual interactivo que permita a las personas reunirse y comunicarse de una forma dinámica.
+
+## Tecnologías utilizadas
+
+- **Vue.js 3:** interfaz de usuario.
+- **Pinia:** gestión del estado global.
+- **Phaser 3:** creación del mapa y movimiento de los avatares.
+- **Node.js:** servidor backend.
+- **Socket.IO:** comunicación en tiempo real.
+- **WebRTC:** videollamadas y comunicación de audio.
+- **Docker y Docker Compose:** despliegue de la aplicación.
+
+## Gestor de tareas
+
+[Taiga – Pixel Plaza G6](https://tree.taiga.io/project/a25guerodmar-pixel-plaza-g6/admin/project-profile/details)
+
+## Prototipo gráfico
+
+Pendiente de añadir el enlace al prototipo de Penpot, Figma o herramienta utilizada.
+
+## URL de producción
+
+Pendiente de despliegue.
+
+## Estado del proyecto
+
+Proyecto en fase de desarrollo. Se está trabajando en la estructura inicial de la aplicación y en la integración de las tecnologías necesarias para conseguir el funcionamiento multijugador en tiempo real.
