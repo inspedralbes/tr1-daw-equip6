@@ -2,7 +2,13 @@
 <script setup>
 import { ref } from 'vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
+import { socket } from './services/socket.js';
+import { onBeforeMount,onMounted } from 'vue';
 
+
+onMounted(() => {
+  socket.connect()
+});
 // Datos del usuario
 const nom = ref('');
 const color = ref('#10b981');
