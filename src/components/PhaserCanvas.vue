@@ -27,6 +27,7 @@ onMounted(() => {
     game.events.on('mapa-carregat', (elements) => {
         emit('mapa-carregat', elements);
     });
+    game.events.on('canvi-zona', (zona) => emit('canviZona', zona));
 });
 
 onUnmounted(() => {
