@@ -14,25 +14,44 @@ Cuando dos o más usuarios se encuentren o se acerquen dentro del espacio virtua
 El objetivo es crear un espacio virtual interactivo que permita a las personas reunirse y comunicarse de una forma dinámica.
 
 **Público objetivo**  
-[Indicad quién utilizará Pixel Plaza y en qué situaciones.]
+Pixel Plaza está dirigido a jóvenes que quieren socializar mientras juegan juntos en un espacio virtual.
 
 ### MVP por sprint
 
-| Sprint | Qué se podrá hacer al terminar |
+| Sprint | Qué debe funcionar al finalizar |
 | --- | --- |
-| 1 | [Funcionalidades acordadas para el primer sprint] |
-| 2 | [Funcionalidades que se incorporarán en el segundo sprint] |
-| 3 | [Funcionalidades que completarán el MVP final] |
+| 1 — Mapa e identificación | Cada usuario puede identificarse y mover su avatar por un mapa 2D funcional. |
+| 2 — Multijugador | Varios usuarios pueden entrar en el mismo mapa a la vez y ver en tiempo real cómo se mueven los avatares de los demás. |
+| 3 — Despliegue y acabado | La aplicación queda desplegada y se puede abrir desde una URL. Se mejora el aspecto visual y se corrigen los fallos detectados al probar las funcionalidades de los sprints anteriores. |
 
 ### Stretch goal
 
-[Una única ampliación que haréis si os sobra tiempo.]
+Si queda tiempo tras completar el MVP del tercer sprint, se añadirán dos juegos más a Pixel Plaza.
 
 ## 2. Diseño UX/UI
-
 ### Flujo de usuario
 
-[Insertad el diagrama del recorrido por la aplicación, desde que el usuario entra hasta que sale.]
+```mermaid
+flowchart TD
+    A["Página de inicio de sesión"] --> B["Introducir el nombre y elegir el color del avatar"]
+    B --> C["Lobby · Movimiento libre por el pasillo y las dos salas"]
+
+    C --> D["Sala 1"]
+    D --> E["Hacer una videollamada"]
+    D --> F["Consultar la clasificación"]
+    E --> C
+    F --> C
+
+    C --> G["Sala 2 · Juegos disponibles"]
+    G -->|Elegir un juego| H["Pantalla del juego · Se abre el panel de instrucciones"]
+    G -->|Seguir explorando| C
+    H -->|Cerrar las instrucciones| I["Jugar la partida"]
+    I -->|Terminar la partida| J["Resultados · Puntuación y posición en el ranking<br/>Tabla de clasificación a la derecha"]
+    J -->|Volver a jugar| I
+    J -->|Volver al lobby| C
+
+    C -->|Pulsar Salir| K["Salir de Pixel Plaza"]
+```
 
 ### Bocetos de las pantallas
 
