@@ -59,7 +59,7 @@ flowchart TD
 
 La pantalla tiene un campo para introducir el nombre de usuario y un selector que permite elegir libremente el color del avatar. Al pulsar **Confirmar**, el usuario entra en el lobby.
 
-![Boceto de la pantalla de inicio de sesión](doc/imagenes/Pantalla1.png)
+![Boceto de la pantalla de inicio de sesión](imagenes/Pantalla1.png)
 
 #### 2. Lobby
 
@@ -70,7 +70,7 @@ El lobby es un mapa con dos salas conectadas por un pasillo. El usuario puede mo
 - **Chat del lobby.** Permanece abierto en la esquina inferior derecha para que los usuarios puedan leer y enviar mensajes mientras se mueven por el mapa.
 - **Botón Salir.** Permite salir de Pixel Plaza desde el lobby.
 
-![Boceto del mapa del lobby](doc/imagenes/Pantalla2.png)
+![Boceto del mapa del lobby](imagenes/Pantalla2.png)
 
 #### 3. Pantalla de juego
 
@@ -80,7 +80,7 @@ En **Survivor**, el juego principal del proyecto, los obstáculos se acercan por
 
 Al terminar la partida, se abre la pantalla de resultados.
 
-![Boceto de la pantalla de juego de Survivor](doc/imagenes/Pantalla3.png)
+![Boceto de la pantalla de juego de Survivor](imagenes/Pantalla3.png)
 
 #### 4. Pantalla de resultados
 
@@ -88,7 +88,7 @@ En el lado izquierdo se muestra el resultado de la partida, en puntos o en tiemp
 
 En el lado derecho se muestra la tabla de clasificación con las puntuaciones del resto de jugadores.
 
-![Boceto de la pantalla de resultados](doc/imagenes/Pantalla4.png)
+![Boceto de la pantalla de resultados](imagenes/Pantalla4.png)
 
 ### Boceto del mapa de Phaser
 
@@ -110,8 +110,32 @@ En el lado derecho se muestra la tabla de clasificación con las puntuaciones de
 
 ### Diagrama de despliegue
 
-[Insertad el diagrama con el frontend y el backend, cómo se organizan con Docker Compose y cómo se comunican. Incluid el servidor TURN si lo necesitáis.]
+```mermaid
+flowchart LR
+    playerA["Navegador del jugador A"]
+    playerB["Navegador del jugador B"]
 
+    subgraph compose["Servidor de Pixel Plaza · Docker Compose"]
+        frontend["Contenedor frontend · Vue 3, Pinia y Phaser 3"]
+        backend["Contenedor backend · Node.js y Socket.IO"]
+    end
+
+    turn["Servidor TURN opcional"]
+
+    playerA -->|"HTTPS · Carga de la aplicación"| frontend
+    playerB -->|"HTTPS · Carga de la aplicación"| frontend
+
+    playerA <-->|"Socket.IO"| backend
+    playerB <-->|"Socket.IO"| backend
+
+    playerA <-->|"WebRTC · Audio y vídeo directos"| playerB
+    playerA -.->|"Conexión si hace falta retransmitir"| turn
+    playerB -.->|"Conexión si hace falta retransmitir"| turn
+```
+
+En el sprint 2, la zona de contacto abrirá un panel para iniciar videollamadas. Socket.IO intercambiará los mensajes necesarios para establecer la conexión. Una vez conectados, WebRTC transmitirá en directo el vídeo de la cámara y el audio del micrófono únicamente entre los jugadores que participen en la llamada y mientras esté activa.
+
+El audio y el vídeo se comparten en directo únicamente entre los jugadores que participan en la videollamada y mientras esta esté activa. WebRTC intenta conectar sus navegadores directamente. Si la conexión directa falla y hay un servidor TURN configurado, este retransmite el audio y el vídeo entre los participantes de esa misma llamada.
 ### Protocolo de comunicación
 
 [Incluid los eventos de Socket.IO desde el lobby hasta la llamada, con una fila por evento. Añadid también la oferta, la respuesta y los candidatos ICE de la señalización WebRTC.]
