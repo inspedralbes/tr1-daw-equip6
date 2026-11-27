@@ -138,11 +138,33 @@ En el sprint 2, la zona de contacto abrirá un panel para iniciar videollamadas.
 El audio y el vídeo se comparten en directo únicamente entre los jugadores que participan en la videollamada y mientras esta esté activa. WebRTC intenta conectar sus navegadores directamente. Si la conexión directa falla y hay un servidor TURN configurado, este retransmite el audio y el vídeo entre los participantes de esa misma llamada.
 ### Protocolo de comunicación
 
-[Incluid los eventos de Socket.IO desde el lobby hasta la llamada, con una fila por evento. Añadid también la oferta, la respuesta y los candidatos ICE de la señalización WebRTC.]
+Al entrar en la zona de contacto, se abre un panel con los jugadores conectados al lobby. El usuario elige a un jugador y le envía una invitación. La videollamada empieza cuando el otro jugador acepta.
+
+Cada juego tiene su propia clasificación. A partir del sprint 2, el servidor guardará los resultados de las partidas para que se conserven aunque se reinicie.
 
 | Evento | Emisor → receptor | Cuándo se envía | Datos que contiene |
 | --- | --- | --- | --- |
-| [Nombre del evento] | [Origen → destino] | [Acción que lo activa] | [Campos del mensaje] |
+| `lobby:entrar` | Navegador → servidor | El jugador confirma su nombre y el color del avatar. | `nombre`, `color` |
+| `lobby:estado` | Servidor → jugador que entra | El servidor incorpora al jugador al lobby y le envía el estado inicial. | `miUsuarioId`, `jugadores` con `usuarioId`, `nombre`, `color`, `x` e `y` |
+| `lobby:jugadorEntró` | Servidor → resto del lobby | Entra un jugador nuevo. | `usuarioId`, `nombre`, `color`, `x`, `y` |
+| `lobby:mover` | Navegador → servidor | El jugador cambia la posición de su avatar. | `x`, `y` |
+| `lobby:jugadorMovido` | Servidor → resto del lobby | El servidor comunica la nueva posición del avatar. | `usuarioId`, `x`, `y` |
+| `lobby:salir` | Navegador → servidor | El jugador pulsa **Salir**. | Sin campos. El servidor usa la conexión para identificarlo. |
+| `lobby:jugadorSalió` | Servidor → resto del lobby | Un jugador sale o se desconecta. | `usuarioId` |
+| `chat:enviar` | Navegador → servidor | Un jugador envía un mensaje en el chat del lobby. | `texto` |
+| `chat:mensaje` | Servidor → todos los jugadores del lobby | El servidor distribuye el mensaje. | `usuarioId`, `nombre`, `texto` |
+| `clasificacion:consultar` | Navegador → servidor | Se abre el panel de clasificación en el lobby y se solicita la tabla del juego correspondiente. | `juegoId` |
+| `partida:resultado` | Navegador → servidor | El jugador acaba una partida y envía su resultado. A partir del sprint 2, el servidor lo guarda antes de devolver la clasificación actualizada. | `juegoId`, `resultado` en puntos o tiempo, según el juego |
+| `clasificacion:datos` | Servidor → navegador | El servidor devuelve la clasificación del juego consultado en el lobby o la del juego que se acaba de jugar. | `juegoId`, `posicionPropia`, `entradas` con `nombre`, `resultado` y `posicion` |
+| `llamada:solicitar` | Navegador → servidor | Un jugador elige a otro desde el panel de contacto e inicia una invitación. | `destinatarioId` |
+| `llamada:invitacion` | Servidor → jugador invitado | El servidor entrega la invitación. | `llamadaId`, `remitenteId`, `nombreRemitente` |
+| `llamada:responder` | Jugador invitado → servidor → jugador que invitó | El jugador invitado acepta o rechaza la llamada. | `llamadaId`, `aceptada` |
+| `webrtc:oferta` | Jugador que inició la llamada → servidor → otro jugador | Tras la aceptación, el navegador que inició la llamada envía la oferta WebRTC. | `llamadaId`, `oferta` con `type` y `sdp` |
+| `webrtc:respuesta` | Jugador que recibió la oferta → servidor → otro jugador | El navegador que recibió la oferta genera la respuesta WebRTC. | `llamadaId`, `respuesta` con `type` y `sdp` |
+| `webrtc:ice` | Cualquiera de los navegadores → servidor → otro navegador | Un navegador descubre un candidato ICE que puede utilizarse para establecer la conexión. | `llamadaId`, `candidato` con `candidate`, `sdpMid` y `sdpMLineIndex` |
+| `llamada:finalizar` | Navegador → servidor → otro jugador | Uno de los jugadores cuelga. Si se desconecta, el servidor avisa al otro participante. | `llamadaId` |
+
+Socket.IO transporta la señalización de la llamada. Una vez establecida la conexión, WebRTC transmite el audio y el vídeo en directo únicamente entre los participantes mientras la llamada esté activa.
 
 ### Integración entre Vue y Phaser
 
