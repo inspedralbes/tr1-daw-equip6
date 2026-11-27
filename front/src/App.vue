@@ -3,15 +3,17 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
 import { socket } from './services/socket.js';
+import { useUserStore } from './stores/user';
 import './assets/theme.css';
 
-// Datos del usuario
-const nom = ref('');
-const color = ref('#10b981');
+const user = useUserStore();
 
 // Control de pantallas
 const mostrarMenu = ref(true);
 const mensaje = ref('');
+
+// Datos del usuario pendientes de que el servidor los acepte
+let dadesPendents = null;
 
 // Datos del mapa
 const elementsMapa = ref([]);
@@ -21,42 +23,34 @@ const zonaActiva = ref(null);
 
 // Conectar al servidor
 onMounted(() => {
-
     socket.connect();
 
     socket.on('UserResposta', (respuesta) => {
-
         if (respuesta.correcte) {
+            user.setUsuari(dadesPendents); // se guarda en Pinia solo si el servidor acepta
             mostrarMenu.value = false;
             mensaje.value = '';
         } else {
             mensaje.value = respuesta.missatge;
         }
-
     });
-
 });
 
 // Enviar usuario al servidor
 function entrar(dades) {
-
-    nom.value = dades.nom;
-    color.value = dades.color;
-
+    dadesPendents = dades;
     mensaje.value = '';
 
     socket.emit('User', {
-        nom: nom.value,
-        color: color.value
+        nom: dades.nom,
+        color: dades.color
     });
-
 }
 
 // Limpiar listener
 onUnmounted(() => {
     socket.off('UserResposta');
 });
-
 </script>
 
 <template>
@@ -77,7 +71,7 @@ onUnmounted(() => {
 
                 <h2>
                     Bienvenido,
-                    <span class="nombre">{{ nom }}</span>
+                    <span class="nombre">{{ user.nom }}</span>
                 </h2>
 
                 <PhaserCanvas
