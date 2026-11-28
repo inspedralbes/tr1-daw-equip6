@@ -1,0 +1,15 @@
+services:
+  back:
+    build: ./back
+    container_name: node
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+  front:
+    build: ./front
+    container_name: vue
+    ports:
+      - "5173:5173"
+    depends_on:
+      - back
+    restart: unless-stopped
