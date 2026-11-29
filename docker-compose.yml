@@ -2,14 +2,20 @@ services:
   back:
     build: ./back
     container_name: node
+    env_file:
+      - ./back/.env
     ports:
-      - "3000:3000"
+      - "${BACK_PORT:-3000}:3000"
     restart: unless-stopped
+
   front:
     build: ./front
     container_name: vue
     ports:
-      - "5173:5173"
+      - "${FRONT_PORT:-80}:80"
+      - "443:443"
+    volumes:
+      - ./front/certs:/etc/nginx/certs:ro
     depends_on:
       - back
     restart: unless-stopped

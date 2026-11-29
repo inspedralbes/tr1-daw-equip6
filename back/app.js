@@ -15,7 +15,7 @@ const io = new Server(server, {
     }
 });
 
-const port = 3000;
+const PORT = process.env.PORT || 3000;
 let usuaris = new Map();
 
 io.on('connection', (socket) => {
@@ -79,6 +79,6 @@ io.on('connection', (socket) => {
 
 });
 
-server.listen(port, () => {
-    console.log(`Servidor Socket.IO escuchando en el puerto ${port}`);
+server.listen(PORT, "0.0.0.0", () => {
+    console.log(`Servidor Socket.IO escuchando en el puerto ${PORT}`);
 });
