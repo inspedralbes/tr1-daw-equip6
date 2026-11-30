@@ -1,4 +1,4 @@
-FROM node:22 AS build
+FROM node:22.16.0-alpine AS build
 
 WORKDIR /app
 
@@ -11,7 +11,7 @@ COPY . .
 RUN npm run build
 
 #ngnix
-FROM nginx:alpine
+FROM nginxinc/nginx-unprivileged:1.28-alpine
 
 COPY --from=build /app/dist /usr/share/nginx/html
 
