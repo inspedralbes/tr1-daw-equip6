@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { socket } from '../services/socket.js';
 
 export class MapScene extends Phaser.Scene {
 
@@ -207,11 +208,71 @@ export class MapScene extends Phaser.Scene {
         // Zona actual de George
         this.zonaActual = null;
 
+        this.jugadores = new Map();
+
         // Enviar los objetos detectados a Vue
         this.game.events.emit(
             'mapa-carregat',
             elementsDetectats
         );
+    }
+
+    crearJugador(jugador) {
+        let personaje = this.add.sprite(
+            jugador.x,
+            jugador.y,
+            'george',
+            0
+        )
+
+        personaje.setTint(
+            Phaser.Display.Color.HexStringToColor(jugador.color).color
+        );
+
+        let nombre = this.add.text(
+            jugador.x,
+            jugador.y - 30,
+            jugador.nom,
+            {
+                fontSize: '13px',
+                color: jugador.color,
+                backgroundColor: '#0f172a88'
+            }
+        ).setOrigin(0.5);
+
+        this.jugadores.set(jugador.id, {
+            personaje: personaje,
+            nombre: nombre
+        });
+    }
+
+    actualizarJugador(jugador) {
+        let jugadorGuardado = this.jugadores.get(jugador.id);
+
+        if (!jugadorGuardado) {
+            this.crearJugador(jugador);
+            return;
+        }
+
+        jugadorGuardado.personaje.setPosition(
+            jugador.x,
+            jugador.y
+        );
+
+        jugadorGuardado.nombre.setPosition(
+            jugador.x,
+            jugador.y - 30
+        );
+    }   
+
+    eliminarJugador(id) {
+        let jugador = this.jugadores.get(id);
+
+        if (jugador) {
+            jugador.personaje.destroy();
+            jugador.nombre.destroy();
+            this.jugadores.delete(id);
+        }
     }
 
     crearAnimacions() {
