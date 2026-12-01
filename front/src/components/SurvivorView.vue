@@ -1,16 +1,52 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import SurvivorCanvas from './SurvivorCanvas.vue';
 
 const emit = defineEmits(['salir']);
 const mostrarInstrucciones = ref(true);
+const milisegundosTranscurridos = ref(0);
+const segundosTranscurridos = ref(0);
+let intervaloCronometro = null;
+let inicioPartida = 0;
+
+const tiempoFormateado = computed(() => {
+    const minutos = Math.floor(segundosTranscurridos.value / 60);
+    const segundos = segundosTranscurridos.value % 60;
+    const minutosFormateados = minutos.toString().padStart(2, '0');
+    const segundosFormateados = segundos.toString().padStart(2, '0');
+
+    return `${minutosFormateados}:${segundosFormateados}`;
+});
+
+function iniciarPartida() {
+    if (intervaloCronometro !== null) {
+        return;
+    }
+
+    inicioPartida = performance.now();
+    intervaloCronometro = setInterval(() => {
+        milisegundosTranscurridos.value = Math.floor(performance.now() - inicioPartida);
+        const segundosActuales = Math.floor(milisegundosTranscurridos.value / 1000);
+
+        if (segundosActuales !== segundosTranscurridos.value) {
+            segundosTranscurridos.value = segundosActuales;
+        }
+    }, 10);
+    mostrarInstrucciones.value = false;
+}
+
+onUnmounted(() => {
+    if (intervaloCronometro !== null) {
+        clearInterval(intervaloCronometro);
+    }
+});
 </script>
 
 <template>
     <main class="survivor">
         <header class="barra-superior">
             <h1>Survivor</h1>
-            <div class="cronometro" aria-label="Cronómetro pendiente">--:--</div>
+            <div class="cronometro" aria-label="Tiempo de supervivencia">{{ tiempoFormateado }}</div>
             <button type="button" class="boton-secundario boton-salir" @click="emit('salir')">
                 Salir
             </button>
@@ -32,7 +68,8 @@ const mostrarInstrucciones = ref(true);
                 <p>El objetivo será esquivar obstáculos y sobrevivir el mayor tiempo posible.</p>
                 <ul>
                     <li>El tablero tiene seis carriles.</li>
-                    <li>El movimiento, los obstáculos y las colisiones se implementarán en los siguientes pasos.</li>
+                    <li>Usa las flechas izquierda y derecha, o A y D, para cambiar de carril.</li>
+                    <li>Los obstáculos y las colisiones se implementarán en los siguientes pasos.</li>
                 </ul>
                 <div class="acciones">
                     <button
@@ -45,7 +82,7 @@ const mostrarInstrucciones = ref(true);
                     <button
                         type="button"
                         class="boton-principal"
-                        @click="mostrarInstrucciones = false"
+                        @click="iniciarPartida"
                     >
                         Jugar
                     </button>

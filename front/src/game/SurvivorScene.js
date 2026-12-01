@@ -7,9 +7,12 @@ export class SurvivorScene extends Phaser.Scene {
     }
 
     create() {
+        this.playerLane = 2;
         this.scale.on(Phaser.Scale.Events.RESIZE, this.drawBoard, this);
+        this.input.keyboard.on('keydown', this.handleKeyDown, this);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
             this.scale.off(Phaser.Scale.Events.RESIZE, this.drawBoard, this);
+            this.input.keyboard.off('keydown', this.handleKeyDown, this);
         });
 
         this.drawBoard(this.scale.gameSize);
@@ -17,6 +20,7 @@ export class SurvivorScene extends Phaser.Scene {
 
     drawBoard({ width, height }) {
         this.children.removeAll(true);
+        this.boardWidth = width;
         const laneWidth = width / LANE_COUNT;
 
         for (let lane = 0; lane < LANE_COUNT; lane += 1) {
@@ -33,21 +37,43 @@ export class SurvivorScene extends Phaser.Scene {
             dividers.lineBetween(x, 0, x, height);
         }
 
-        const playerLane = 2;
-        const playerX = laneWidth * (playerLane + 0.5);
+        const playerX = laneWidth * (this.playerLane + 0.5);
         const playerY = height * 0.88;
         const avatarHeight = Math.min(height * 0.09, 48);
         const avatarHalfWidth = Math.min(laneWidth * 0.18, avatarHeight * 0.46);
 
-        const avatar = this.add.graphics();
-        avatar.fillStyle(0x00e5ff, 1);
-        avatar.fillTriangle(
-            playerX,
-            playerY - avatarHeight * 0.6,
-            playerX - avatarHalfWidth,
-            playerY + avatarHeight * 0.4,
-            playerX + avatarHalfWidth,
-            playerY + avatarHeight * 0.4
+        this.avatar = this.add.graphics({ x: playerX, y: playerY });
+        this.avatar.fillStyle(0x00e5ff, 1);
+        this.avatar.fillTriangle(
+            0,
+            -avatarHeight * 0.6,
+            -avatarHalfWidth,
+            avatarHeight * 0.4,
+            avatarHalfWidth,
+            avatarHeight * 0.4
         );
+    }
+
+    handleKeyDown(event) {
+        if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
+            this.movePlayer(-1);
+        } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
+            this.movePlayer(1);
+        }
+    }
+
+    movePlayer(direction) {
+        const nextLane = Phaser.Math.Clamp(
+            this.playerLane + direction,
+            0,
+            LANE_COUNT - 1
+        );
+
+        if (nextLane === this.playerLane) {
+            return;
+        }
+
+        this.playerLane = nextLane;
+        this.avatar.setX((this.playerLane + 0.5) * this.boardWidth / LANE_COUNT);
     }
 }
