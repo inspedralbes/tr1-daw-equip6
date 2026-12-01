@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
+import SurvivorView from './components/SurvivorView.vue';
 import { socket } from './services/socket.js';
 import { useUserStore } from './stores/user';
 import './assets/theme.css';
@@ -10,6 +11,7 @@ const user = useUserStore();
 
 // Control de pantallas
 const mostrarMenu = ref(true);
+const mostrarSurvivor = ref(false);
 const mensaje = ref('');
 
 // Datos del usuario pendientes de que el servidor los acepte
@@ -47,6 +49,14 @@ function entrar(dades) {
     });
 }
 
+function abrirSurvivor() {
+    mostrarSurvivor.value = true;
+}
+
+function salirSurvivor() {
+    mostrarSurvivor.value = false;
+}
+
 // Limpiar listener
 onUnmounted(() => {
     socket.off('UserResposta');
@@ -59,6 +69,11 @@ onUnmounted(() => {
     <LoginView
         v-if="mostrarMenu"
         @confirmar="entrar"
+    />
+
+    <SurvivorView
+        v-else-if="mostrarSurvivor"
+        @salir="salirSurvivor"
     />
 
     <!-- PANTALLA 2: MAPA -->
@@ -85,6 +100,14 @@ onUnmounted(() => {
 
             <!-- Panel de información -->
             <aside class="panel">
+
+                <button
+                    class="boton-survivor"
+                    type="button"
+                    @click="abrirSurvivor"
+                >
+                    Jugar Survivor
+                </button>
 
                 <!-- ESTADO DE PROXIMIDAD -->
                 <h3>Estat de Proximitat</h3>
@@ -210,6 +233,23 @@ onUnmounted(() => {
     margin: 0 0 12px;
     font-size: 0.9rem;
     color: var(--accent);
+}
+
+.boton-survivor {
+    width: 100%;
+    margin-bottom: 20px;
+    padding: 10px 14px;
+    color: var(--bg);
+    font: inherit;
+    font-weight: 600;
+    background: var(--accent);
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.boton-survivor:hover {
+    filter: brightness(1.12);
 }
 
 .panel ul {
