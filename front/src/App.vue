@@ -75,6 +75,8 @@ onUnmounted(() => {
                 </h2>
 
                 <PhaserCanvas
+                    :nom="nom"
+                    :color="color"
                     @mapa-carregat="elementsMapa = $event"
                     @canvi-zona="zonaActiva = $event"
                 />

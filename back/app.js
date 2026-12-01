@@ -1,4 +1,3 @@
-
 const http = require('http');
 const { Server } = require('socket.io');
 
@@ -27,6 +26,7 @@ io.on('connection', (socket) => {
     } else {
         console.log('Sesión nueva o estado no recuperado');
     }
+
     socket.on('User', (data) => {
 
         let nom = data.nom.trim();
@@ -62,7 +62,20 @@ io.on('connection', (socket) => {
         // Guardar usuario y color
         usuaris.set(socket.id, {
             nom: nom,
-            color: color
+            color: color,
+            x: null,
+            y: null,
+            direccion: 'avall',
+            moviendo: false
+        });
+
+        // Avisar a los demás usuarios
+        socket.broadcast.emit('usuario:entrar', {
+            id: socket.id,
+            nom: nom,
+            color: color,
+            x: null,
+            y: null
         });
 
         socket.emit('UserResposta', {
@@ -72,9 +85,67 @@ io.on('connection', (socket) => {
 
         console.log('Usuario registrado:', nom, color);
     });
+
+    // Enviar la lista de jugadores conectados
+    socket.on('jugadores:solicitar', () => {
+
+        let jugadores = [];
+
+        for (let [id, usuario] of usuaris) {
+            if (id !== socket.id) {
+                jugadores.push({
+                    id: id,
+                    nom: usuario.nom,
+                    color: usuario.color,
+                    x: usuario.x,
+                    y: usuario.y,
+                    direccion: usuario.direccion,
+                    moviendo: usuario.moviendo
+                });
+            }
+        }
+
+        socket.emit('jugadores:actuals', {
+            jugadores: jugadores
+        });
+
+    });
+
+    // Recibir y compartir la posición del jugador
+    socket.on('jugador:mover', (data) => {
+
+        console.log('Movimiento recibido:', data);
+
+        let usuario = usuaris.get(socket.id);
+
+        if (usuario) {
+            usuario.x = data.x;
+            usuario.y = data.y;
+            usuario.direccion = data.direccion;
+            usuario.moviendo = data.moviendo;
+
+            socket.broadcast.emit('jugador:mover', {
+                id: socket.id,
+                nom: usuario.nom,
+                color: usuario.color,
+                x: usuario.x,
+                y: usuario.y,
+                direccion: usuario.direccion,
+                moviendo: usuario.moviendo
+            });
+        }
+
+    });
+
     socket.on('disconnect', (reason) => {
         console.log('Cliente desconectado:', socket.id);
         console.log('Motivo:', reason);
+
+        socket.broadcast.emit('usuario:salir', {
+            id: socket.id
+        });
+
+        usuaris.delete(socket.id);
     });
 
 });

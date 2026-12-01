@@ -1,9 +1,13 @@
 import Phaser from 'phaser';
+import { socket } from '../services/socket.js';
 
 export class MapScene extends Phaser.Scene {
 
-    constructor() {
+    constructor(datosUsuario) {
         super('MapScene');
+
+        this.nomUsuario = datosUsuario.nom;
+        this.colorUsuario = datosUsuario.color;
     }
 
     preload() {
@@ -98,6 +102,10 @@ export class MapScene extends Phaser.Scene {
                     0
                 );
 
+                this.avatar.setTint(
+                    Phaser.Display.Color.HexStringToColor(this.colorUsuario).color
+                );
+
                 this.avatar.body.setSize(16, 12);
 
                 this.avatar.body.setOffset(16, 32);
@@ -180,7 +188,7 @@ export class MapScene extends Phaser.Scene {
             this.etiqueta = this.add.text(
                 this.avatar.x,
                 this.avatar.y - 30,
-                'George',
+                this.nomUsuario,
                 {
                     fontSize: '13px',
                     fontFamily: 'sans-serif',
@@ -207,11 +215,97 @@ export class MapScene extends Phaser.Scene {
         // Zona actual de George
         this.zonaActual = null;
 
+        this.jugadores = new Map();
+
+        this.ultimoEnvio = 0;
+
+        socket.on('usuario:entrar', (jugador) => {
+            this.crearJugador(jugador);
+        });
+
+        socket.on('jugador:mover', (jugador) => {
+            this.actualizarJugador(jugador);
+        });
+
+        socket.on('usuario:salir', (datos) => {
+            this.eliminarJugador(datos.id);
+        });
+
+        socket.on('jugadores:actuals', (datos) => {
+            datos.jugadores.forEach((jugador) => {
+                this.crearJugador(jugador);
+            });
+        });
+
+        socket.emit('jugadores:solicitar');
+
         // Enviar los objetos detectados a Vue
         this.game.events.emit(
             'mapa-carregat',
             elementsDetectats
         );
+    }
+
+    crearJugador(jugador) {
+        if (jugador.x === null || jugador.y === null) {
+            return;
+        }
+
+        let personaje = this.add.sprite(
+            jugador.x,
+            jugador.y,
+            'george',
+            0
+        )
+
+        personaje.setTint(
+            Phaser.Display.Color.HexStringToColor(jugador.color).color
+        );
+
+        let nombre = this.add.text(
+            jugador.x,
+            jugador.y - 30,
+            jugador.nom,
+            {
+                fontSize: '13px',
+                color: jugador.color,
+                backgroundColor: '#0f172a88'
+            }
+        ).setOrigin(0.5);
+
+        this.jugadores.set(jugador.id, {
+            personaje: personaje,
+            nombre: nombre
+        });
+    }
+
+    actualizarJugador(jugador) {
+        let jugadorGuardado = this.jugadores.get(jugador.id);
+
+        if (!jugadorGuardado) {
+            this.crearJugador(jugador);
+            return;
+        }
+
+        jugadorGuardado.personaje.setPosition(
+            jugador.x,
+            jugador.y
+        );
+
+        jugadorGuardado.nombre.setPosition(
+            jugador.x,
+            jugador.y - 30
+        );
+    }   
+
+    eliminarJugador(id) {
+        let jugador = this.jugadores.get(id);
+
+        if (jugador) {
+            jugador.personaje.destroy();
+            jugador.nombre.destroy();
+            this.jugadores.delete(id);
+        }
     }
 
     crearAnimacions() {
@@ -386,5 +480,19 @@ export class MapScene extends Phaser.Scene {
 
         // Comprobar si está dentro de una sala
         this.comprovarZones();
+
+        let ahora = Date.now();
+
+        if (ahora - this.ultimoEnvio >= 50) {
+
+            socket.emit('jugador:mover', {
+                x: this.avatar.x,
+                y: this.avatar.y,
+                direccion: this.direccio,
+                moviendo: vx !== 0 || vy !== 0
+            });
+
+            this.ultimoEnvio = ahora;
+        }
     }
 }
