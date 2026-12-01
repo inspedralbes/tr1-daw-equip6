@@ -12,6 +12,8 @@ export class SurvivorScene extends Phaser.Scene {
     create() {
         this.playerLane = 2;
         this.obstacles = [];
+        this.partidaIniciada = false;
+        this.partidaTerminada = false;
         this.scale.on(Phaser.Scale.Events.RESIZE, this.drawBoard, this);
         this.input.keyboard.on('keydown', this.handleKeyDown, this);
         this.game.events.on('survivor:start', this.startObstacleSpawner, this);
@@ -46,6 +48,17 @@ export class SurvivorScene extends Phaser.Scene {
         const playerY = height * 0.88;
         const avatarHeight = Math.min(height * 0.09, 48);
         const avatarHalfWidth = Math.min(laneWidth * 0.18, avatarHeight * 0.46);
+        this.playerTop = playerY - avatarHeight * 0.6;
+        this.playerBottom = playerY + avatarHeight * 0.4;
+
+        this.playerHitbox = this.add.rectangle(
+            playerX,
+            (this.playerTop + this.playerBottom) / 2,
+            avatarHalfWidth * 2,
+            this.playerBottom - this.playerTop,
+            0x00e5ff,
+            0.08
+        ).setStrokeStyle(2, 0x00e5ff);
 
         this.avatar = this.add.graphics({ x: playerX, y: playerY });
         this.avatar.fillStyle(0x00e5ff, 1);
@@ -60,10 +73,12 @@ export class SurvivorScene extends Phaser.Scene {
     }
 
     startObstacleSpawner() {
-        if (this.obstacleSpawner) {
+        if (this.partidaIniciada) {
             return;
         }
 
+        this.partidaIniciada = true;
+        this.inicioPartida = performance.now();
         this.spawnObstacle();
         this.obstacleSpawner = this.time.addEvent({
             delay: OBSTACLE_INTERVAL_MS,
@@ -77,35 +92,83 @@ export class SurvivorScene extends Phaser.Scene {
         const lane = Phaser.Math.Between(0, LANE_COUNT - 1);
         const laneWidth = this.boardWidth / LANE_COUNT;
         const size = Math.min(laneWidth * 0.35, 44);
-        const obstacle = this.add.rectangle(
-            laneWidth * (lane + 0.5),
-            -size,
+        const x = laneWidth * (lane + 0.5);
+        const y = -size;
+        const sprite = this.add.rectangle(
+            x,
+            y,
             size,
             size,
             0xff5470
         );
+        const hitboxSize = size * Math.SQRT2;
+        const hitbox = this.add.rectangle(
+            x,
+            y,
+            hitboxSize,
+            hitboxSize,
+            0xffd166,
+            0.06
+        ).setStrokeStyle(2, 0xffd166);
 
-        obstacle.setStrokeStyle(2, 0xffd166);
-        obstacle.setAngle(45);
-        this.obstacles.push(obstacle);
+        sprite.setStrokeStyle(2, 0xffd166);
+        sprite.setAngle(45);
+        this.obstacles.push({
+            lane,
+            sprite,
+            hitbox,
+            hitHalfHeight: hitboxSize / 2
+        });
     }
 
     update(time, delta) {
+        if (!this.partidaIniciada || this.partidaTerminada) {
+            return;
+        }
+
         const distance = OBSTACLE_SPEED * delta / 1000;
 
-        this.obstacles = this.obstacles.filter((obstacle) => {
-            obstacle.y += distance;
+        for (const obstacle of this.obstacles) {
+            obstacle.sprite.y += distance;
+            obstacle.hitbox.setY(obstacle.sprite.y);
+        }
 
-            if (obstacle.y > this.boardHeight + 44) {
-                obstacle.destroy();
+        this.obstacles = this.obstacles.filter((obstacle) => {
+            if (obstacle.sprite.y > this.boardHeight + obstacle.hitHalfHeight) {
+                obstacle.sprite.destroy();
+                obstacle.hitbox.destroy();
                 return false;
             }
 
             return true;
         });
+
+        // Detección de colisiones: mismo carril y solapamiento vertical.
+        const colision = this.obstacles.find((obstacle) => (
+            obstacle.lane === this.playerLane
+            && obstacle.sprite.y + obstacle.hitHalfHeight >= this.playerTop
+            && obstacle.sprite.y - obstacle.hitHalfHeight <= this.playerBottom
+        ));
+
+        this.playerHitbox.setStrokeStyle(2, colision ? 0xff304f : 0x00e5ff);
+        this.obstacles.forEach((obstacle) => {
+            obstacle.hitbox.setStrokeStyle(
+                2,
+                obstacle === colision ? 0xff304f : 0xffd166
+            );
+        });
+
+        if (colision) {
+            this.terminarPartida();
+        }
+        //
     }
 
     handleKeyDown(event) {
+        if (!this.partidaIniciada || this.partidaTerminada) {
+            return;
+        }
+
         if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
             this.movePlayer(-1);
         } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
@@ -125,7 +188,19 @@ export class SurvivorScene extends Phaser.Scene {
         }
 
         this.playerLane = nextLane;
-        this.avatar.setX((this.playerLane + 0.5) * this.boardWidth / LANE_COUNT);
+        const playerX = (this.playerLane + 0.5) * this.boardWidth / LANE_COUNT;
+        this.avatar.setX(playerX);
+        this.playerHitbox.setX(playerX);
+    }
+
+    terminarPartida() {
+        this.partidaTerminada = true;
+        this.time.removeEvent(this.obstacleSpawner);
+        this.obstacleSpawner = null;
+        this.game.events.emit(
+            'survivor:over',
+            Math.floor(performance.now() - this.inicioPartida)
+        );
     }
 
     cleanupListeners() {

@@ -5,6 +5,11 @@ import { SurvivorScene } from '../game/SurvivorScene.js';
 
 const contenedor = ref(null);
 let juego = null;
+const emit = defineEmits(['fin-partida']);
+
+function handleFinPartida(milisegundos) {
+    emit('fin-partida', milisegundos);
+}
 
 function iniciarPartida() {
     juego?.events.emit('survivor:start');
@@ -24,9 +29,11 @@ onMounted(() => {
         },
         scene: [SurvivorScene]
     });
+    juego.events.on('survivor:over', handleFinPartida);
 });
 
 onUnmounted(() => {
+    juego?.events.off('survivor:over', handleFinPartida);
     juego?.destroy(true);
     juego = null;
 });

@@ -7,6 +7,7 @@ const mostrarInstrucciones = ref(true);
 const tableroSurvivor = ref(null);
 const milisegundosTranscurridos = ref(0);
 const segundosTranscurridos = ref(0);
+const tiempoFinal = ref(null);
 let intervaloCronometro = null;
 let inicioPartida = 0;
 
@@ -37,6 +38,29 @@ function iniciarPartida() {
     tableroSurvivor.value?.iniciarPartida();
 }
 
+function terminarPartida(milisegundos) {
+    if (intervaloCronometro !== null) {
+        clearInterval(intervaloCronometro);
+        intervaloCronometro = null;
+    }
+
+    milisegundosTranscurridos.value = milisegundos;
+    segundosTranscurridos.value = Math.floor(milisegundos / 1000);
+    tiempoFinal.value = milisegundos;
+}
+
+const tiempoFinalFormateado = computed(() => {
+    if (tiempoFinal.value === null) {
+        return '';
+    }
+
+    const minutos = Math.floor(tiempoFinal.value / 60000);
+    const segundos = Math.floor(tiempoFinal.value / 1000) % 60;
+    const milisegundos = tiempoFinal.value % 1000;
+
+    return `${minutos.toString().padStart(2, '0')}:${segundos.toString().padStart(2, '0')}.${milisegundos.toString().padStart(3, '0')}`;
+});
+
 onUnmounted(() => {
     if (intervaloCronometro !== null) {
         clearInterval(intervaloCronometro);
@@ -55,7 +79,10 @@ onUnmounted(() => {
         </header>
 
         <section class="tablero" aria-label="Tablero de Survivor">
-            <SurvivorCanvas ref="tableroSurvivor" />
+            <SurvivorCanvas
+                ref="tableroSurvivor"
+                @fin-partida="terminarPartida"
+            />
         </section>
 
         <div v-if="mostrarInstrucciones" class="fondo-modal">
@@ -72,7 +99,8 @@ onUnmounted(() => {
                     <li>El tablero tiene seis carriles.</li>
                     <li>Usa las flechas izquierda y derecha, o A y D, para cambiar de carril.</li>
                     <li>Los obstáculos caerán por carriles aleatorios.</li>
-                    <li>La detección de choques se añadirá en el siguiente paso.</li>
+                    <li>Evita compartir carril con un obstáculo para no chocar.</li>
+                    <li>Los contornos muestran las zonas de colisión en tiempo real.</li>
                 </ul>
                 <div class="acciones">
                     <button
@@ -88,6 +116,28 @@ onUnmounted(() => {
                         @click="iniciarPartida"
                     >
                         Jugar
+                    </button>
+                </div>
+            </section>
+        </div>
+
+        <div v-if="tiempoFinal !== null" class="fondo-modal">
+            <section
+                class="instrucciones"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="titulo-resultado"
+            >
+                <p class="etiqueta">Partida terminada</p>
+                <h2 id="titulo-resultado">Tiempo de supervivencia</h2>
+                <p class="tiempo-resultado">{{ tiempoFinalFormateado }}</p>
+                <div class="acciones">
+                    <button
+                        type="button"
+                        class="boton-principal"
+                        @click="emit('salir')"
+                    >
+                        Volver al lobby
                     </button>
                 </div>
             </section>
@@ -181,6 +231,13 @@ onUnmounted(() => {
 .instrucciones p,
 .instrucciones li {
     color: var(--text-dim);
+}
+
+.tiempo-resultado {
+    color: var(--accent) !important;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.8rem;
+    text-align: center;
 }
 
 .etiqueta {
