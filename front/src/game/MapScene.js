@@ -3,8 +3,11 @@ import { socket } from '../services/socket.js';
 
 export class MapScene extends Phaser.Scene {
 
-    constructor() {
+    constructor(datosUsuario) {
         super('MapScene');
+
+        this.nomUsuario = datosUsuario.nom;
+        this.colorUsuario = datosUsuario.color;
     }
 
     preload() {
@@ -99,6 +102,10 @@ export class MapScene extends Phaser.Scene {
                     0
                 );
 
+                this.avatar.setTint(
+                    Phaser.Display.Color.HexStringToColor(this.colorUsuario).color
+                );
+
                 this.avatar.body.setSize(16, 12);
 
                 this.avatar.body.setOffset(16, 32);
@@ -181,7 +188,7 @@ export class MapScene extends Phaser.Scene {
             this.etiqueta = this.add.text(
                 this.avatar.x,
                 this.avatar.y - 30,
-                'George',
+                this.nomUsuario,
                 {
                     fontSize: '13px',
                     fontFamily: 'sans-serif',

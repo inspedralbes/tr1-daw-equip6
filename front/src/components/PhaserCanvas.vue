@@ -3,6 +3,11 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import Phaser from 'phaser';
 import { MapScene } from '../game/MapScene';
 const emit = defineEmits(['mapa-carregat', 'canvi-zona']);
+
+const props = defineProps({
+    nom: String,
+    color: String
+})
 const contenidor = ref(null);
 let game = null;
 
@@ -22,7 +27,10 @@ onMounted(() => {
         },
 
         parent: contenidor.value,
-        scene: [MapScene]
+        scene: [new MapScene({
+            nom: props.nom,
+            color: props.color
+        })]
     });
 
     // Recibir los objetos detectados desde MapScene
