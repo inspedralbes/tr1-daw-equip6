@@ -16,7 +16,8 @@ services:
       - "${FRONT_PORT:-80}:8080"
       - "8443:8443"
     volumes:
-      - /home/dockeruser/certificados/spacebar:/etc/nginx/certs:ro
+      - ./front/certs:/etc/nginx/certs:ro
+      #Cambiar al ngnix .conf la ruta del fitxers de configuracio.
     depends_on:
       - back
     restart: unless-stopped
