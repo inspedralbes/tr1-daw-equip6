@@ -219,9 +219,9 @@ function finishCall(notifyPeer = true, status = 'Sin llamada') {
   callStatus.value = status;
 }
 
-async function startPreview() {
+async function enableTrack(kind) {
   if (!navigator.mediaDevices?.getUserMedia) {
-    errorMessage.value = 'Este navegador no permite acceder a la cámara y al micrófono.';
+    errorMessage.value = 'Este navegador no permite acceder a los dispositivos.';
     return;
   }
 
@@ -230,31 +230,36 @@ async function startPreview() {
 
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: true,
-      video: true,
+      audio: kind === 'audio',
+      video: kind === 'video',
     });
+    const [track] = stream.getTracks();
 
-    mediaStream.value = stream;
-    cameraEnabled.value = stream.getVideoTracks().some((track) => track.enabled);
-    microphoneEnabled.value = stream.getAudioTracks().some((track) => track.enabled);
-    videoElement.value.srcObject = stream;
+    if (!mediaStream.value) mediaStream.value = new MediaStream();
+    mediaStream.value.addTrack(track);
+    videoElement.value.srcObject = mediaStream.value;
+    if (kind === 'video') cameraEnabled.value = true;
+    if (kind === 'audio') microphoneEnabled.value = true;
   } catch (error) {
     const messages = {
-      NotAllowedError: 'Permite el acceso a la cámara y al micrófono para continuar.',
-      NotFoundError: 'No se encontró una cámara o un micrófono disponible.',
-      NotReadableError: 'La cámara o el micrófono están siendo usados por otra aplicación.',
-      OverconstrainedError: 'No se pudo iniciar un dispositivo con la configuración solicitada.',
+      NotAllowedError: 'Permite el acceso al dispositivo para continuar.',
+      NotFoundError: 'No se encontró el dispositivo solicitado.',
+      NotReadableError: 'El dispositivo está siendo usado por otra aplicación.',
+      OverconstrainedError: 'No se pudo iniciar el dispositivo solicitado.',
     };
     errorMessage.value = messages[error?.name]
-      || `No se pudo iniciar la vista previa${error?.message ? `: ${error.message}` : '.'}`;
+      || `No se pudo activar el dispositivo${error?.message ? `: ${error.message}` : '.'}`;
   } finally {
     busy.value = false;
   }
 }
 
-function toggleTrack(kind) {
+async function toggleTrack(kind) {
   const track = mediaStream.value?.getTracks().find((item) => item.kind === kind);
-  if (!track) return;
+  if (!track) {
+    await enableTrack(kind);
+    return;
+  }
 
   track.enabled = !track.enabled;
   if (kind === 'video') cameraEnabled.value = track.enabled;
@@ -308,7 +313,7 @@ onBeforeUnmount(() => {
         <div class="video-grid">
           <div class="video-frame">
             <video ref="videoElement" autoplay playsinline muted></video>
-            <div v-if="!mediaStream" class="empty-state">Sin vídeo</div>
+            <div v-if="!cameraEnabled" class="empty-state">Sin vídeo</div>
             <span v-if="mediaStream && !cameraEnabled" class="camera-off">
               Cámara desactivada
             </span>
@@ -332,39 +337,43 @@ onBeforeUnmount(() => {
 
         <div class="controls">
           <button
-            class="control-button"
-            type="button"
-            :disabled="!mediaStream"
-            :aria-pressed="microphoneEnabled"
-            @click="toggleTrack('audio')"
-          >
-            {{ microphoneEnabled ? 'Silenciar micrófono' : 'Activar micrófono' }}
-          </button>
-          <button
-            class="control-button"
-            type="button"
-            :disabled="!mediaStream"
-            :aria-pressed="cameraEnabled"
-            @click="toggleTrack('video')"
-          >
-            {{ cameraEnabled ? 'Apagar cámara' : 'Activar cámara' }}
-          </button>
-          <button
-            v-if="!mediaStream"
-            class="start-button"
+            class="control-button icon-button"
+            :class="{ inactive: !microphoneEnabled }"
             type="button"
             :disabled="busy"
-            @click="startPreview"
+            :aria-pressed="microphoneEnabled"
+            :aria-label="microphoneEnabled ? 'Silenciar micrófono' : 'Activar micrófono'"
+            :title="microphoneEnabled ? 'Silenciar micrófono' : 'Activar micrófono'"
+            @click="toggleTrack('audio')"
           >
-            {{ busy ? 'Conectando dispositivos…' : 'Probar cámara y micrófono' }}
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-3.07A7 7 0 0 0 19 11h-2Z" />
+              <path v-if="!microphoneEnabled" d="m4 4 16 16" class="icon-slash" />
+            </svg>
           </button>
-          <button v-else class="end-button" type="button" @click="stopPreview">
+          <button
+            class="control-button icon-button"
+            :class="{ inactive: !cameraEnabled }"
+            type="button"
+            :disabled="busy"
+            :aria-pressed="cameraEnabled"
+            :aria-label="cameraEnabled ? 'Apagar cámara' : 'Activar cámara'"
+            :title="cameraEnabled ? 'Apagar cámara' : 'Activar cámara'"
+            @click="toggleTrack('video')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="6" width="12" height="12" rx="2" />
+              <path d="m15 10 6-3v10l-6-3Z" />
+              <path v-if="!cameraEnabled" d="m4 4 16 16" class="icon-slash" />
+            </svg>
+          </button>
+          <button v-if="mediaStream" class="end-button" type="button" @click="stopPreview">
             Finalizar prueba
           </button>
         </div>
 
         <div class="call-controls">
-          <p v-if="!mediaStream">Abre la prueba en dos pestañas y activa los dispositivos.</p>
+          <p v-if="!mediaStream">Abre en dos pestañas y activa el micrófono o la cámara.</p>
           <p v-else-if="peers.length === 0">
             Abre la prueba en otra pestaña.
           </p>
@@ -381,15 +390,28 @@ onBeforeUnmount(() => {
           </p>
           <button
             v-if="!callActive"
-            class="call-button"
+            class="call-button icon-button"
             type="button"
             :disabled="!canStartCall"
+            aria-label="Iniciar llamada"
+            title="Iniciar llamada"
             @click="startCall"
           >
-            Iniciar llamada
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.56 3.58.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.46.56 3.58a1 1 0 0 1-.25 1.01l-2.19 2.2Z" />
+            </svg>
           </button>
-          <button v-else class="end-button" type="button" @click="finishCall()">
-            Colgar
+          <button
+            v-else
+            class="end-call-button icon-button"
+            type="button"
+            aria-label="Colgar"
+            title="Colgar"
+            @click="finishCall()"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.56 3.58.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.46.56 3.58a1 1 0 0 1-.25 1.01l-2.19 2.2Z" />
+            </svg>
           </button>
           <p class="call-status" aria-live="polite">{{ callStatus }}</p>
         </div>
@@ -422,13 +444,19 @@ video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cov
 .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .controls button, .call-controls button { min-height: 40px; padding: 8px 12px; border: 1px solid #bbb; border-radius: 4px; background: #fff; cursor: pointer; }
 .controls button:disabled, .call-controls button:disabled { opacity: .5; cursor: not-allowed; }
-.start-button { border-color: #333 !important; color: #fff; background: #333 !important; }
+.icon-button { display: grid; width: 44px; height: 44px; padding: 10px !important; place-items: center; border-radius: 50% !important; }
+.icon-button svg { width: 22px; height: 22px; fill: currentColor; }
+.icon-button .icon-slash { fill: none; stroke: currentColor; stroke-width: 2; }
+.control-button.inactive { color: #555; background: #e5e7eb; }
+.call-controls .call-button { border-color: #18864b !important; color: #fff; background: #18864b !important; }
+.call-controls .end-call-button { border-color: #c62828 !important; color: #fff; background: #c62828 !important; }
+.call-controls .icon-button:focus-visible, .controls .icon-button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 .call-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #ccc; }
 .call-controls p { width: 100%; margin: 0; color: #555; font-size: 13px; }
 .call-controls label { display: grid; gap: 5px; font-size: 13px; }
 .call-controls select { min-height: 38px; min-width: 180px; padding: 6px; }
 .call-controls .call-status { width: auto; align-self: center; }
-.call-button { border-color: #333 !important; color: #fff; background: #333 !important; }
+.call-controls .icon-button:disabled { border-color: #999 !important; color: #fff; background: #999 !important; }
 
 @media (max-width: 560px) {
   .lab { padding: 28px 16px; }
