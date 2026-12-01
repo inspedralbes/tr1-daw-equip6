@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue';
+import SurvivorCanvas from './SurvivorCanvas.vue';
 
 const emit = defineEmits(['salir']);
 const mostrarInstrucciones = ref(true);
@@ -10,13 +11,13 @@ const mostrarInstrucciones = ref(true);
         <header class="barra-superior">
             <h1>Survivor</h1>
             <div class="cronometro" aria-label="Cronómetro pendiente">--:--</div>
-            <button type="button" class="boton-secundario" @click="emit('salir')">
+            <button type="button" class="boton-secundario boton-salir" @click="emit('salir')">
                 Salir
             </button>
         </header>
 
         <section class="tablero" aria-label="Tablero de Survivor">
-            <p>El tablero de seis carriles se añadirá en el siguiente paso.</p>
+            <SurvivorCanvas />
         </section>
 
         <div v-if="mostrarInstrucciones" class="fondo-modal">
@@ -28,11 +29,10 @@ const mostrarInstrucciones = ref(true);
             >
                 <p class="etiqueta">Pixel Plaza</p>
                 <h2 id="titulo-instrucciones">Cómo jugar</h2>
-                <p>Esquiva los obstáculos cambiando de carril y sobrevive todo lo que puedas.</p>
+                <p>El objetivo será esquivar obstáculos y sobrevivir el mayor tiempo posible.</p>
                 <ul>
-                    <li>El tablero tendrá seis carriles.</li>
-                    <li>Usa las flechas izquierda y derecha para cambiar de carril.</li>
-                    <li>La partida terminará cuando choques con un obstáculo.</li>
+                    <li>El tablero tiene seis carriles.</li>
+                    <li>El movimiento, los obstáculos y las colisiones se implementarán en los siguientes pasos.</li>
                 </ul>
                 <div class="acciones">
                     <button
@@ -57,43 +57,60 @@ const mostrarInstrucciones = ref(true);
 
 <style scoped>
 .survivor {
-    min-height: 100vh;
-    padding: 24px;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
     color: var(--text);
 }
 
 .barra-superior {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    max-width: 1000px;
-    margin: 0 auto 24px;
+    position: absolute;
+    inset: 16px 20px auto;
+    z-index: 2;
+    pointer-events: none;
 }
 
 .barra-superior h1 {
     margin: 0;
     color: var(--accent);
     font-size: 1.4rem;
+    text-shadow: 0 2px 8px #05060f;
 }
 
 .cronometro {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
     font-family: 'Orbitron', sans-serif;
     font-size: 1.4rem;
     color: var(--text);
+    text-shadow: 0 2px 8px #05060f;
 }
 
 .tablero {
-    display: grid;
-    min-height: min(68vh, 560px);
-    max-width: 1000px;
-    margin: 0 auto;
-    place-items: center;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: var(--surface);
-    text-align: center;
-    color: var(--text-dim);
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.boton-salir {
+    position: absolute;
+    top: 0;
+    right: 0;
+    pointer-events: auto;
+    border-color: rgba(0, 229, 255, 0.45);
+    background: rgba(5, 6, 15, 0.58);
+    backdrop-filter: blur(8px);
+}
+
+.boton-salir:hover {
+    background: rgba(5, 6, 15, 0.82);
 }
 
 .fondo-modal {
@@ -102,6 +119,7 @@ const mostrarInstrucciones = ref(true);
     display: grid;
     place-items: center;
     padding: 20px;
+    z-index: 3;
     background: rgba(3, 5, 15, 0.82);
 }
 
@@ -166,8 +184,8 @@ const mostrarInstrucciones = ref(true);
 }
 
 @media (max-width: 520px) {
-    .survivor {
-        padding: 16px;
+    .barra-superior {
+        inset: 12px 12px auto;
     }
 
     .barra-superior h1,

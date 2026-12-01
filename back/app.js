@@ -14,7 +14,7 @@ const io = new Server(server, {
     }
 });
 
-const port = 3000;
+const port = 3001;
 let usuaris = new Map();
 
 io.on('connection', (socket) => {
