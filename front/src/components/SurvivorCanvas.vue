@@ -6,6 +6,12 @@ import { SurvivorScene } from '../game/SurvivorScene.js';
 const contenedor = ref(null);
 let juego = null;
 
+function iniciarPartida() {
+    juego?.events.emit('survivor:start');
+}
+
+defineExpose({ iniciarPartida });
+
 onMounted(() => {
     juego = new Phaser.Game({
         type: Phaser.AUTO,

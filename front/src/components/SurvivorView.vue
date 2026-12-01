@@ -4,6 +4,7 @@ import SurvivorCanvas from './SurvivorCanvas.vue';
 
 const emit = defineEmits(['salir']);
 const mostrarInstrucciones = ref(true);
+const tableroSurvivor = ref(null);
 const milisegundosTranscurridos = ref(0);
 const segundosTranscurridos = ref(0);
 let intervaloCronometro = null;
@@ -33,6 +34,7 @@ function iniciarPartida() {
         }
     }, 10);
     mostrarInstrucciones.value = false;
+    tableroSurvivor.value?.iniciarPartida();
 }
 
 onUnmounted(() => {
@@ -53,7 +55,7 @@ onUnmounted(() => {
         </header>
 
         <section class="tablero" aria-label="Tablero de Survivor">
-            <SurvivorCanvas />
+            <SurvivorCanvas ref="tableroSurvivor" />
         </section>
 
         <div v-if="mostrarInstrucciones" class="fondo-modal">
@@ -69,7 +71,8 @@ onUnmounted(() => {
                 <ul>
                     <li>El tablero tiene seis carriles.</li>
                     <li>Usa las flechas izquierda y derecha, o A y D, para cambiar de carril.</li>
-                    <li>Los obstáculos y las colisiones se implementarán en los siguientes pasos.</li>
+                    <li>Los obstáculos caerán por carriles aleatorios.</li>
+                    <li>La detección de choques se añadirá en el siguiente paso.</li>
                 </ul>
                 <div class="acciones">
                     <button

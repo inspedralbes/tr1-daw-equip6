@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
+
 const LANE_COUNT = 6;
+const OBSTACLE_INTERVAL_MS = 1250;
+const OBSTACLE_SPEED = 280;
 
 export class SurvivorScene extends Phaser.Scene {
     constructor() {
@@ -8,12 +11,12 @@ export class SurvivorScene extends Phaser.Scene {
 
     create() {
         this.playerLane = 2;
+        this.obstacles = [];
         this.scale.on(Phaser.Scale.Events.RESIZE, this.drawBoard, this);
         this.input.keyboard.on('keydown', this.handleKeyDown, this);
-        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-            this.scale.off(Phaser.Scale.Events.RESIZE, this.drawBoard, this);
-            this.input.keyboard.off('keydown', this.handleKeyDown, this);
-        });
+        this.game.events.on('survivor:start', this.startObstacleSpawner, this);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanupListeners, this);
+        this.events.once(Phaser.Scenes.Events.DESTROY, this.cleanupListeners, this);
 
         this.drawBoard(this.scale.gameSize);
     }
@@ -21,6 +24,8 @@ export class SurvivorScene extends Phaser.Scene {
     drawBoard({ width, height }) {
         this.children.removeAll(true);
         this.boardWidth = width;
+        this.boardHeight = height;
+        this.obstacles = [];
         const laneWidth = width / LANE_COUNT;
 
         for (let lane = 0; lane < LANE_COUNT; lane += 1) {
@@ -54,6 +59,52 @@ export class SurvivorScene extends Phaser.Scene {
         );
     }
 
+    startObstacleSpawner() {
+        if (this.obstacleSpawner) {
+            return;
+        }
+
+        this.spawnObstacle();
+        this.obstacleSpawner = this.time.addEvent({
+            delay: OBSTACLE_INTERVAL_MS,
+            loop: true,
+            callback: this.spawnObstacle,
+            callbackScope: this
+        });
+    }
+
+    spawnObstacle() {
+        const lane = Phaser.Math.Between(0, LANE_COUNT - 1);
+        const laneWidth = this.boardWidth / LANE_COUNT;
+        const size = Math.min(laneWidth * 0.35, 44);
+        const obstacle = this.add.rectangle(
+            laneWidth * (lane + 0.5),
+            -size,
+            size,
+            size,
+            0xff5470
+        );
+
+        obstacle.setStrokeStyle(2, 0xffd166);
+        obstacle.setAngle(45);
+        this.obstacles.push(obstacle);
+    }
+
+    update(time, delta) {
+        const distance = OBSTACLE_SPEED * delta / 1000;
+
+        this.obstacles = this.obstacles.filter((obstacle) => {
+            obstacle.y += distance;
+
+            if (obstacle.y > this.boardHeight + 44) {
+                obstacle.destroy();
+                return false;
+            }
+
+            return true;
+        });
+    }
+
     handleKeyDown(event) {
         if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
             this.movePlayer(-1);
@@ -75,5 +126,11 @@ export class SurvivorScene extends Phaser.Scene {
 
         this.playerLane = nextLane;
         this.avatar.setX((this.playerLane + 0.5) * this.boardWidth / LANE_COUNT);
+    }
+
+    cleanupListeners() {
+        this.scale.off(Phaser.Scale.Events.RESIZE, this.drawBoard, this);
+        this.input.keyboard.off('keydown', this.handleKeyDown, this);
+        this.game.events.off('survivor:start', this.startObstacleSpawner, this);
     }
 }
