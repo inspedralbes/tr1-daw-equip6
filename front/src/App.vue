@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
+import BatallaNaval from './components/BatallaNaval.vue'
 import { socket } from './services/socket.js';
 import { useUserStore } from './stores/user';
 import './assets/theme.css';
@@ -10,6 +11,7 @@ const user = useUserStore();
 
 // Control de pantallas
 const mostrarMenu = ref(true);
+const mostrarBatalla = ref(false);
 const mensaje = ref('');
 
 // Datos del usuario pendientes de que el servidor los acepte
@@ -60,9 +62,12 @@ onUnmounted(() => {
         v-if="mostrarMenu"
         @confirmar="entrar"
     />
-
+    <BatallaNaval 
+        v-if="mostrarBatalla"
+        @volver="mostrarBatalla = false"
+    />
     <!-- PANTALLA 2: MAPA -->
-    <main v-else class="mapa">
+    <main v-else-if="!mostrarBatalla" class="mapa">
 
         <div class="contenido">
 

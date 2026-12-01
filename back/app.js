@@ -63,6 +63,7 @@ io.on('connection', (socket) => {
         usuaris.set(socket.id, {
             nom: nom,
             color: color,
+            estado: 'disponible',
             x: null,
             y: null,
             direccion: 'avall',
@@ -74,6 +75,7 @@ io.on('connection', (socket) => {
             id: socket.id,
             nom: nom,
             color: color,
+            estado: 'disponible',
             x: null,
             y: null
         });
@@ -97,6 +99,7 @@ io.on('connection', (socket) => {
                     id: id,
                     nom: usuario.nom,
                     color: usuario.color,
+                    estado: usuario.estado,
                     x: usuario.x,
                     y: usuario.y,
                     direccion: usuario.direccion,
@@ -112,6 +115,20 @@ io.on('connection', (socket) => {
     });
 
     // Recibir y compartir la posición del jugador
+    socket.on('jugador:estado', (nuevoEstado) => {
+        let usuario = usuaris.get(socket.id);
+        if (usuario) {
+            usuario.estado = nuevoEstado;
+
+            socket.broadcast.emit('jugador:estado', {
+                id: socket.id,
+                estado: nuevoEstado
+            });
+            console.log(usuario.nom, 'ahora está:', nuevoEstado);
+        }
+    });
+
+
     socket.on('jugador:mover', (data) => {
 
         console.log('Movimiento recibido:', data);

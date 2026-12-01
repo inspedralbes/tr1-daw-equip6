@@ -231,6 +231,10 @@ export class MapScene extends Phaser.Scene {
             this.eliminarJugador(datos.id);
         });
 
+        socket.on('jugador:estado', (datos) => {
+            this.actualizarEstado(datos);
+        });
+
         socket.on('jugadores:actuals', (datos) => {
             datos.jugadores.forEach((jugador) => {
                 this.crearJugador(jugador);
@@ -273,11 +277,50 @@ export class MapScene extends Phaser.Scene {
             }
         ).setOrigin(0.5);
 
+        let estadoTexto = this.add.text(
+            jugador.x,
+            jugador.y + 25,
+            '● Disponible',
+            {
+                fontSize: '10px',
+                color: '#22c55e',
+                backgroundColor: '#0f172a88'
+            }
+        ).setOrigin(0.5);
+
         this.jugadores.set(jugador.id, {
-            personaje: personaje,
-            nombre: nombre
+            personaje,
+            nombre,
+            estadoTexto,
+            estado: jugador.estado || 'disponible'
+        });
+
+        this.actualizarEstado({
+            id: jugador.id,
+            estado: jugador.estado || 'disponible'
         });
     }
+
+    actualizarEstado(datos) {
+        let jugador = this.jugadores.get(datos.id);
+        if (!jugador) return;
+
+        jugador.estado = datos.estado;
+
+        if (datos.estado === 'disponible') {
+            jugador.estadoTexto.setText('● Disponible');
+            jugador.estadoTexto.setColor('#22c55e');
+        }
+        if (datos.estado === 'jugando') {
+            jugador.estadoTexto.setText('● Jugando');
+            jugador.estadoTexto.setColor('#f97316');
+        }
+        if (datos.estado === 'videollamada') {
+            jugador.estadoTexto.setText('● En videollamada');
+            jugador.estadoTexto.setColor('#3b82f6');
+        }
+    }
+
 
     actualizarJugador(jugador) {
         let jugadorGuardado = this.jugadores.get(jugador.id);
@@ -296,6 +339,10 @@ export class MapScene extends Phaser.Scene {
             jugador.x,
             jugador.y - 30
         );
+        jugadorGuardado.estadoTexto.setPosition(
+            jugador.x, 
+            jugador.y + 25
+        );
     }   
 
     eliminarJugador(id) {
@@ -304,6 +351,7 @@ export class MapScene extends Phaser.Scene {
         if (jugador) {
             jugador.personaje.destroy();
             jugador.nombre.destroy();
+            jugador.estadoTexto.destroy();
             this.jugadores.delete(id);
         }
     }
