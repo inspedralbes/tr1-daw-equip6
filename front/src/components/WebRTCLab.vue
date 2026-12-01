@@ -1,12 +1,223 @@
 <script setup>
-import { onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 const videoElement = ref(null);
+const remoteVideoElement = ref(null);
 const mediaStream = ref(null);
+const remoteStream = ref(null);
 const cameraEnabled = ref(false);
 const microphoneEnabled = ref(false);
 const busy = ref(false);
 const errorMessage = ref('');
+const callStatus = ref('Sin llamada');
+const callActive = ref(false);
+const channelReady = ref(false);
+const peers = ref([]);
+const selectedPeerId = ref('');
+
+const tabId = createId();
+const canStartCall = computed(() => {
+  const isChannelReady = channelReady.value;
+  const hasMediaStream = Boolean(mediaStream.value);
+  const peerId = selectedPeerId.value;
+  const isCallActive = callActive.value;
+  return Boolean(
+    isChannelReady
+    && hasMediaStream
+    && peerId
+    && tabId.localeCompare(peerId) < 0
+    && !isCallActive
+  );
+});
+
+let channel = null;
+let peerConnection = null;
+let activeCallId = null;
+let activePeerId = null;
+let pendingCandidates = [];
+let queuedLocalCandidates = [];
+let localCandidatesReady = false;
+
+function createId() {
+  return globalThis.crypto?.randomUUID?.()
+    || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function sendSignal(type, to, callId, payload = {}) {
+  channel?.postMessage({ type, from: tabId, to, callId, payload });
+}
+
+function announcePresence() {
+  channel?.postMessage({ type: 'hello', from: tabId });
+}
+
+function announceDeparture() {
+  channel?.postMessage({ type: 'bye', from: tabId });
+}
+
+function addPeer(id) {
+  if (id === tabId || peers.value.some((peer) => peer.id === id)) return;
+  peers.value = [...peers.value, { id, label: `Pestaña ${id.slice(0, 6)}` }];
+  if (!selectedPeerId.value) selectedPeerId.value = id;
+}
+
+function removePeer(id) {
+  peers.value = peers.value.filter((peer) => peer.id !== id);
+  if (selectedPeerId.value === id) selectedPeerId.value = '';
+  if (activePeerId === id) finishCall(false, 'La otra pestaña se ha cerrado.');
+}
+
+function makePeerConnection(peerId, callId) {
+  queuedLocalCandidates = [];
+  localCandidatesReady = false;
+  const connection = new RTCPeerConnection({ iceServers: [] });
+  mediaStream.value.getTracks().forEach((track) => {
+    connection.addTrack(track, mediaStream.value);
+  });
+  connection.onicecandidate = ({ candidate }) => {
+    if (peerConnection !== connection || !candidate) return;
+    const data = candidate.toJSON();
+    if (localCandidatesReady) sendSignal('candidate', peerId, callId, { candidate: data });
+    else queuedLocalCandidates.push(data);
+  };
+  connection.ontrack = ({ streams }) => {
+    remoteStream.value = streams[0] || null;
+    if (remoteVideoElement.value) remoteVideoElement.value.srcObject = remoteStream.value;
+  };
+  connection.onconnectionstatechange = () => {
+    if (peerConnection !== connection) return;
+    if (connection.connectionState === 'connected') callStatus.value = 'Llamada conectada';
+    if (connection.connectionState === 'disconnected') callStatus.value = 'Conexión interrumpida';
+    if (connection.connectionState === 'failed') {
+      finishCall(false, 'No se pudo establecer la conexión entre pestañas.');
+    }
+  };
+  return connection;
+}
+
+function sendQueuedCandidates(peerId, callId) {
+  localCandidatesReady = true;
+  queuedLocalCandidates.forEach((candidate) => {
+    sendSignal('candidate', peerId, callId, { candidate });
+  });
+  queuedLocalCandidates = [];
+}
+
+async function applyPendingCandidates() {
+  for (const candidate of pendingCandidates) {
+    await peerConnection.addIceCandidate(candidate);
+  }
+  pendingCandidates = [];
+}
+
+async function handleSignal({ data }) {
+  if (!data || data.from === tabId) return;
+
+  if (data.type === 'hello') {
+    addPeer(data.from);
+    channel.postMessage({ type: 'presence', from: tabId, to: data.from });
+    return;
+  }
+  if (data.type === 'presence' && data.to === tabId) {
+    addPeer(data.from);
+    return;
+  }
+  if (data.type === 'bye') {
+    removePeer(data.from);
+    return;
+  }
+  if (data.to !== tabId) return;
+
+  if (data.type === 'offer') {
+    if (!mediaStream.value) {
+      sendSignal('unavailable', data.from, data.callId);
+      return;
+    }
+    if (activeCallId) {
+      sendSignal('busy', data.from, data.callId);
+      return;
+    }
+
+    activeCallId = data.callId;
+    activePeerId = data.from;
+    callActive.value = true;
+    callStatus.value = 'Conectando…';
+    peerConnection = makePeerConnection(data.from, data.callId);
+    await peerConnection.setRemoteDescription(data.payload.description);
+    await applyPendingCandidates();
+    const answer = await peerConnection.createAnswer();
+    await peerConnection.setLocalDescription(answer);
+    sendSignal('answer', data.from, data.callId, {
+      description: {
+        type: peerConnection.localDescription.type,
+        sdp: peerConnection.localDescription.sdp,
+      },
+    });
+    sendQueuedCandidates(data.from, data.callId);
+    return;
+  }
+
+  if (data.callId !== activeCallId) return;
+  if (data.type === 'answer') {
+    await peerConnection.setRemoteDescription(data.payload.description);
+    await applyPendingCandidates();
+  } else if (data.type === 'candidate') {
+    const candidate = new RTCIceCandidate(data.payload.candidate);
+    if (peerConnection.remoteDescription) {
+      await peerConnection.addIceCandidate(candidate);
+    } else {
+      pendingCandidates.push(candidate);
+    }
+  } else if (data.type === 'hangup') {
+    finishCall(false, 'La otra pestaña ha finalizado la llamada.');
+  } else if (data.type === 'busy') {
+    finishCall(false, 'La otra pestaña ya está en una llamada.');
+  } else if (data.type === 'unavailable') {
+    finishCall(false, 'Activa la cámara y el micrófono en la otra pestaña.');
+  }
+}
+
+async function startCall() {
+  if (!canStartCall.value) return;
+  activeCallId = createId();
+  activePeerId = selectedPeerId.value;
+  callActive.value = true;
+  callStatus.value = 'Llamando…';
+  errorMessage.value = '';
+
+  try {
+    peerConnection = makePeerConnection(activePeerId, activeCallId);
+    const offer = await peerConnection.createOffer();
+    await peerConnection.setLocalDescription(offer);
+    sendSignal('offer', activePeerId, activeCallId, {
+      description: {
+        type: peerConnection.localDescription.type,
+        sdp: peerConnection.localDescription.sdp,
+      },
+    });
+    sendQueuedCandidates(activePeerId, activeCallId);
+  } catch (error) {
+    finishCall(false, 'No se pudo iniciar la llamada.');
+    errorMessage.value = error instanceof Error ? error.message : String(error);
+  }
+}
+
+function finishCall(notifyPeer = true, status = 'Sin llamada') {
+  if (notifyPeer && activeCallId && activePeerId) {
+    sendSignal('hangup', activePeerId, activeCallId);
+  }
+  peerConnection?.close();
+  peerConnection = null;
+  activeCallId = null;
+  activePeerId = null;
+  callActive.value = false;
+  pendingCandidates = [];
+  queuedLocalCandidates = [];
+  localCandidatesReady = false;
+  remoteStream.value = null;
+  if (remoteVideoElement.value) remoteVideoElement.value.srcObject = null;
+  callStatus.value = status;
+}
 
 async function startPreview() {
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -50,7 +261,8 @@ function toggleTrack(kind) {
   if (kind === 'audio') microphoneEnabled.value = track.enabled;
 }
 
-function stopPreview() {
+function stopPreview(notifyPeer = true) {
+  finishCall(notifyPeer);
   mediaStream.value?.getTracks().forEach((track) => track.stop());
   mediaStream.value = null;
   if (videoElement.value) videoElement.value.srcObject = null;
@@ -58,26 +270,60 @@ function stopPreview() {
   microphoneEnabled.value = false;
 }
 
-onBeforeUnmount(stopPreview);
+onMounted(() => {
+  if (typeof BroadcastChannel === 'undefined') {
+    errorMessage.value = 'Este navegador no permite la prueba entre pestañas.';
+    return;
+  }
+
+  channel = new BroadcastChannel('pixel-plaza-webrtc-lab');
+  channelReady.value = true;
+  channel.addEventListener('message', (event) => {
+    handleSignal(event).catch((error) => {
+      finishCall(false, 'Error durante la conexión.');
+      errorMessage.value = error instanceof Error ? error.message : String(error);
+    });
+  });
+  announcePresence();
+  window.addEventListener('pagehide', announceDeparture);
+  window.addEventListener('pageshow', announcePresence);
+});
+
+onBeforeUnmount(() => {
+  channelReady.value = false;
+  window.removeEventListener('pagehide', announceDeparture);
+  window.removeEventListener('pageshow', announcePresence);
+  announceDeparture();
+  stopPreview(false);
+  channel?.close();
+});
 </script>
 
 <template>
   <main class="lab">
     <section class="content" aria-labelledby="page-title">
       <h1 id="page-title">Prueba de videollamada</h1>
-      <p class="description">
-        Comprueba la cámara y el micrófono. Esta pantalla todavía no conecta con otras personas.
-      </p>
 
-      <section class="preview-card" aria-label="Vista previa local">
-        <div class="video-frame">
-          <video ref="videoElement" autoplay playsinline muted></video>
-          <div v-if="!mediaStream" class="empty-state">
-            <span>La vista previa aparecerá aquí</span>
+      <section class="preview-card" aria-label="Vídeos de la llamada">
+        <div class="video-grid">
+          <div class="video-frame">
+            <video ref="videoElement" autoplay playsinline muted></video>
+            <div v-if="!mediaStream" class="empty-state">Sin vídeo</div>
+            <span v-if="mediaStream && !cameraEnabled" class="camera-off">
+              Cámara desactivada
+            </span>
+            <span class="video-label">Tú</span>
           </div>
-          <span v-if="mediaStream && !cameraEnabled" class="camera-off">
-            Cámara desactivada
-          </span>
+          <div class="video-frame">
+            <video
+              ref="remoteVideoElement"
+              autoplay
+              playsinline
+              v-show="remoteStream"
+            ></video>
+            <div v-if="!remoteStream" class="empty-state">Sin vídeo</div>
+            <span class="video-label">Otra pestaña</span>
+          </div>
         </div>
 
         <p v-if="errorMessage" class="error-message" role="alert">
@@ -87,7 +333,6 @@ onBeforeUnmount(stopPreview);
         <div class="controls">
           <button
             class="control-button"
-            :class="{ inactive: !microphoneEnabled }"
             type="button"
             :disabled="!mediaStream"
             :aria-pressed="microphoneEnabled"
@@ -97,7 +342,6 @@ onBeforeUnmount(stopPreview);
           </button>
           <button
             class="control-button"
-            :class="{ inactive: !cameraEnabled }"
             type="button"
             :disabled="!mediaStream"
             :aria-pressed="cameraEnabled"
@@ -118,12 +362,38 @@ onBeforeUnmount(stopPreview);
             Finalizar prueba
           </button>
         </div>
-      </section>
 
-      <p class="privacy-note">
-        El audio y el vídeo de esta prueba no se envían a ningún servidor.
-      </p>
-      <a class="back-link" href="/">← Volver a Pixel Plaza</a>
+        <div class="call-controls">
+          <p v-if="!mediaStream">Abre la prueba en dos pestañas y activa los dispositivos.</p>
+          <p v-else-if="peers.length === 0">
+            Abre la prueba en otra pestaña.
+          </p>
+          <label v-else>
+            Pestaña de prueba
+            <select v-model="selectedPeerId" :disabled="callActive">
+              <option v-for="peer in peers" :key="peer.id" :value="peer.id">
+                {{ peer.label }}
+              </option>
+            </select>
+          </label>
+          <p v-if="mediaStream && selectedPeerId && !canStartCall && !callActive" class="hint">
+            Inicia desde la otra pestaña.
+          </p>
+          <button
+            v-if="!callActive"
+            class="call-button"
+            type="button"
+            :disabled="!canStartCall"
+            @click="startCall"
+          >
+            Iniciar llamada
+          </button>
+          <button v-else class="end-button" type="button" @click="finishCall()">
+            Colgar
+          </button>
+          <p class="call-status" aria-live="polite">{{ callStatus }}</p>
+        </div>
+      </section>
     </section>
   </main>
 </template>
@@ -137,26 +407,32 @@ onBeforeUnmount(stopPreview);
 
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; min-height: 100vh; }
-button, a { font: inherit; }
+button { font: inherit; }
 .lab { min-height: 100vh; padding: 40px 20px; }
 .content { width: min(100%, 680px); margin: 0 auto; }
 h1 { margin: 0 0 8px; font-size: 28px; }
-.description { margin: 0; color: #555; line-height: 1.5; }
 .preview-card { margin-top: 22px; }
-.video-frame { position: relative; display: grid; min-height: 240px; overflow: hidden; place-items: center; background: #161616; aspect-ratio: 16 / 9; }
+.video-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.video-frame { position: relative; display: grid; min-height: 200px; overflow: hidden; place-items: center; background: #161616; aspect-ratio: 16 / 9; }
 video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 .empty-state { color: #fff; font-size: 14px; }
+.video-label { position: absolute; bottom: 8px; left: 8px; padding: 4px 7px; color: #fff; background: #333; font-size: 12px; }
 .camera-off { position: absolute; right: 10px; bottom: 10px; padding: 6px 9px; color: #fff; background: #333; font-size: 12px; }
 .error-message { margin: 10px 0 0; color: #b42318; font-size: 14px; }
 .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.controls button { min-height: 40px; padding: 8px 12px; border: 1px solid #bbb; border-radius: 4px; background: #fff; cursor: pointer; }
-.controls button:disabled { opacity: .5; cursor: not-allowed; }
+.controls button, .call-controls button { min-height: 40px; padding: 8px 12px; border: 1px solid #bbb; border-radius: 4px; background: #fff; cursor: pointer; }
+.controls button:disabled, .call-controls button:disabled { opacity: .5; cursor: not-allowed; }
 .start-button { border-color: #333 !important; color: #fff; background: #333 !important; }
-.privacy-note { margin: 14px 0 0; color: #555; font-size: 12px; }
-.back-link { display: inline-block; margin-top: 18px; color: #333; font-size: 13px; }
+.call-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #ccc; }
+.call-controls p { width: 100%; margin: 0; color: #555; font-size: 13px; }
+.call-controls label { display: grid; gap: 5px; font-size: 13px; }
+.call-controls select { min-height: 38px; min-width: 180px; padding: 6px; }
+.call-controls .call-status { width: auto; align-self: center; }
+.call-button { border-color: #333 !important; color: #fff; background: #333 !important; }
 
 @media (max-width: 560px) {
   .lab { padding: 28px 16px; }
+  .video-grid { grid-template-columns: 1fr; }
   .video-frame { min-height: 190px; }
 }
 </style>
