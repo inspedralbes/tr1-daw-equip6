@@ -210,6 +210,28 @@ export class MapScene extends Phaser.Scene {
 
         this.jugadores = new Map();
 
+        this.ultimoEnvio = 0;
+
+        socket.on('usuario:entrar', (jugador) => {
+            this.crearJugador(jugador);
+        });
+
+        socket.on('jugador:mover', (jugador) => {
+            this.actualizarJugador(jugador);
+        });
+
+        socket.on('usuario:salir', (datos) => {
+            this.eliminarJugador(datos.id);
+        });
+
+        socket.on('jugadores:actuals', (datos) => {
+            datos.jugadores.forEach((jugador) => {
+                this.crearJugador(jugador);
+            });
+        });
+
+        socket.emit('jugadores:solicitar');
+
         // Enviar los objetos detectados a Vue
         this.game.events.emit(
             'mapa-carregat',
@@ -218,6 +240,10 @@ export class MapScene extends Phaser.Scene {
     }
 
     crearJugador(jugador) {
+        if (jugador.x === null || jugador.y === null) {
+            return;
+        }
+
         let personaje = this.add.sprite(
             jugador.x,
             jugador.y,
@@ -447,5 +473,19 @@ export class MapScene extends Phaser.Scene {
 
         // Comprobar si está dentro de una sala
         this.comprovarZones();
+
+        let ahora = Date.now();
+
+        if (ahora - this.ultimoEnvio >= 50) {
+
+            socket.emit('jugador:mover', {
+                x: this.avatar.x,
+                y: this.avatar.y,
+                direccion: this.direccio,
+                moviendo: vx !== 0 || vy !== 0
+            });
+
+            this.ultimoEnvio = ahora;
+        }
     }
 }

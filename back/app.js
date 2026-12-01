@@ -87,7 +87,7 @@ io.on('connection', (socket) => {
     });
 
     // Enviar la lista de jugadores conectados
-    socket.on('jugadors:solicitar', () => {
+    socket.on('jugadores:solicitar', () => {
 
         let jugadores = [];
 
@@ -105,7 +105,7 @@ io.on('connection', (socket) => {
             }
         }
 
-        socket.emit('jugadors:actuals', {
+        socket.emit('jugadores:actuals', {
             jugadores: jugadores
         });
 
@@ -113,6 +113,8 @@ io.on('connection', (socket) => {
 
     // Recibir y compartir la posición del jugador
     socket.on('jugador:mover', (data) => {
+
+        console.log('Movimiento recibido:', data);
 
         let usuario = usuaris.get(socket.id);
 
@@ -139,7 +141,7 @@ io.on('connection', (socket) => {
         console.log('Cliente desconectado:', socket.id);
         console.log('Motivo:', reason);
 
-        socket.broadcast.emit('usuari:salir', {
+        socket.broadcast.emit('usuario:salir', {
             id: socket.id
         });
 
