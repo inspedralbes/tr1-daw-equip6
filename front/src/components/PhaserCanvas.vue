@@ -12,6 +12,8 @@ const contenidor = ref(null);
 let game = null;
 
 onMounted(() => {
+    console.log('Nombre recibido:', props.nom);
+console.log('Color recibido:', props.color);
     game = new Phaser.Game({
         type: Phaser.AUTO,
         width: 640,
