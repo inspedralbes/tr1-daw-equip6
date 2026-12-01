@@ -2,3 +2,4 @@ node_modules
 dist
 .env
 front/certs/
+front/certbot-work/
