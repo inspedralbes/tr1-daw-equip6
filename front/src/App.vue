@@ -4,41 +4,82 @@ import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
 import { socket } from './services/socket.js';
 import { useUserStore } from './stores/user';
+import { useRoomStore } from './stores/room';
 import './assets/theme.css';
 
-const user = useUserStore();
+// Stores de Pinia
+const user = useUserStore(); // mi nombre y color
+const room = useRoomStore(); // jugadores y zonas
 
-// Control de pantallas
+// Control de pantallas (true = login, false = mapa)
 const mostrarMenu = ref(true);
 const mensaje = ref('');
 
-// Datos del usuario pendientes de que el servidor los acepte
+// Nombre y color pendientes de que el servidor los acepte
 let dadesPendents = null;
 
-// Datos del mapa
-const elementsMapa = ref([]);
-
-// Zona donde está George
+// Zona donde estoy (la usa el cuadro verde/gris del panel)
 const zonaActiva = ref(null);
 
-// Conectar al servidor
+// Phaser avisa de que el mapa ha cargado: guardamos las zonas en el store
+function mapaCarregat(elements) {
+    room.setZones(elements);
+}
+
+// Phaser avisa de que he cambiado de zona
+function canviZona(zona) {
+    zonaActiva.value = zona;
+    room.setZonaActual(zona);    
+    room.canviarZonaJugador(socket.id, zona ? zona.nom : null);
+    socket.emit('jugador:zona', { zona: zona ? zona.nom : null });
+}
+
+// Al arrancar: conectar y dejar escuchando los eventos
 onMounted(() => {
     socket.connect();
 
+    // Respuesta del servidor al login
     socket.on('UserResposta', (respuesta) => {
         if (respuesta.correcte) {
-            user.setUsuari(dadesPendents); // se guarda en Pinia solo si el servidor acepta
+            user.setUsuari(dadesPendents);
             mostrarMenu.value = false;
             mensaje.value = '';
+            socket.emit('jugadores:solicitar'); // pedimos quién hay ya
         } else {
             mensaje.value = respuesta.missatge;
         }
     });
+
+    // Llega la lista de los demás; nos añadimos a nosotros a mano
+    socket.on('jugadores:actuals', (data) => {
+        room.setJugadors(data.jugadores);
+        room.afegirJugador({
+            id: socket.id,
+            nom: user.nom,
+            color: user.color,
+            zona: room.zonaActual
+        });
+    });
+
+    // Entra un jugador nuevo
+    socket.on('usuario:entrar', (jugador) => {
+        room.afegirJugador({ ...jugador, zona: null });
+    });
+
+    // Un jugador se desconecta (llega { id })
+    socket.on('usuario:salir', (data) => {
+        room.eliminarJugador(data.id);
+    });
+
+    // Un jugador cambia de zona
+    socket.on('jugador:zona', (data) => {
+        room.canviarZonaJugador(data.id, data.zona);
+    });
 });
 
-// Enviar usuario al servidor
+// Se ejecuta al pulsar el botón del login
 function entrar(dades) {
-    dadesPendents = dades;
+    dadesPendents = dades; // guardamos los datos mientras esperamos al servidor
     mensaje.value = '';
 
     socket.emit('User', {
@@ -47,9 +88,13 @@ function entrar(dades) {
     });
 }
 
-// Limpiar listener
+// Al destruir el componente: quitar todos los listeners
 onUnmounted(() => {
     socket.off('UserResposta');
+    socket.off('jugadores:actuals');
+    socket.off('usuario:entrar');
+    socket.off('usuario:salir');
+    socket.off('jugador:zona');
 });
 </script>
 
@@ -77,8 +122,8 @@ onUnmounted(() => {
                 <PhaserCanvas
                     :nom="user.nom"
                     :color="user.color"
-                    @mapa-carregat="elementsMapa = $event"
-                    @canvi-zona="zonaActiva = $event"
+                    @mapa-carregat="mapaCarregat"
+                    @canvi-zona="canviZona"
                 />
 
             </section>
@@ -89,12 +134,11 @@ onUnmounted(() => {
                 <!-- ESTADO DE PROXIMIDAD -->
                 <h3>Estat de Proximitat</h3>
 
-                <!-- George está dentro de una sala -->
+                <!-- Estoy dentro de una zona -->
                 <div
                     v-if="zonaActiva"
                     class="zona-activa"
                 >
-
                     <strong>
                         Dins de: {{ zonaActiva.nom }}
                     </strong>
@@ -102,66 +146,66 @@ onUnmounted(() => {
                     <p>
                         Àudio de sala actiu (llest per Fase 4)
                     </p>
-
                 </div>
 
-                <!-- George está en el pasillo -->
+                <!-- Estoy en el pasillo -->
                 <div
                     v-else
                     class="zona-comuna"
                 >
-
                     <strong>Passadís / Zona comuna</strong>
 
                     <p>
                         Sense conversa activa
                     </p>
-
                 </div>
 
-                <!-- OBJETOS DEL MAPA -->
+                <!-- JUGADORES POR ZONA -->
                 <h3 class="titulo-objetos">
-                    Objetos del Mapa (Tiled)
+                    Jugadors ({{ room.totalJugadors }})
                 </h3>
 
-                <p
-                    v-if="elementsMapa.length === 0"
-                    class="cargando"
+                <!-- Una caja por cada zona del mapa -->
+                <div
+                    v-for="z in room.zonesAmbOcupacio"
+                    :key="z.nom"
+                    class="zona-item"
                 >
-                    Cargando objetos...
-                </p>
+                    <strong>{{ z.nom }}</strong>
 
-                <ul>
+                    <!-- Contador: "3/8" si hay aforo, "3" si no; rojo si está llena -->
+                    <span :class="{ plena: z.plena }">
+                        {{ z.ocupants.length }}<template v-if="z.aforament">/{{ z.aforament }}</template>
+                    </span>
 
-                    <li
-                        v-for="(el, i) in elementsMapa"
-                        :key="i"
-                    >
+                    <!-- Nombres de quien está dentro -->
+                    <ul>
+                        <li v-for="j in z.ocupants" :key="j.id">
+                            {{ j.nom }}
+                        </li>
+                    </ul>
+                </div>
 
-                        <strong>[{{ el.tipus }}]</strong>
-                        {{ el.nom }}
+                <!-- Jugadores que no están en ninguna zona -->
+                <div class="zona-item">
+                    <strong>Passadís</strong>
+                    <span>{{ room.jugadorsAlPassadis.length }}</span>
 
-                        <span
-                            v-if="el.tipus === 'Zona' && el.aforament !== undefined"
-                        >
-                            (Máx. {{ el.aforament }} pers.)
-                        </span>
-
-                    </li>
-
-                </ul>
+                    <ul>
+                        <li v-for="j in room.jugadorsAlPassadis" :key="j.id">
+                            {{ j.nom }}
+                        </li>
+                    </ul>
+                </div>
 
                 <!-- CONTROLES -->
                 <p class="controles">
-                    Controls: WASD o Fletxes per moure en George.
+                    Controls: WASD o Fletxes per moure's.
                 </p>
 
             </aside>
-
         </div>
-
     </main>
-
 </template>
 
 <style scoped>
@@ -170,7 +214,6 @@ onUnmounted(() => {
     min-height: 100vh;
     padding: 24px;
 }
-
 .contenido {
     display: flex;
     gap: 24px;
@@ -178,23 +221,19 @@ onUnmounted(() => {
     justify-content: center;
     flex-wrap: wrap;
 }
-
 .juego {
     flex: 1;
     min-width: 300px;
 }
-
 .juego h2 {
     margin: 0 0 14px;
     font-size: 1.1rem;
     color: var(--text-dim);
 }
-
 .nombre {
     color: var(--accent);
     text-shadow: var(--glow);
 }
-
 .panel {
     width: 280px;
     min-width: 260px;
@@ -205,78 +244,63 @@ onUnmounted(() => {
     border-radius: 12px;
     box-shadow: var(--glow);
 }
-
 .panel h3 {
     margin: 0 0 12px;
     font-size: 0.9rem;
     color: var(--accent);
 }
-
 .panel ul {
     margin: 0;
     padding: 0;
     list-style: none;
 }
-
 .panel li {
     margin-bottom: 8px;
     padding-bottom: 8px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
-
 .panel strong {
     color: var(--accent-2);
 }
-
-/* Zona activa */
 .zona-activa {
     background: #065f46;
     border: 2px solid #10b981;
     padding: 14px;
     border-radius: 8px;
 }
-
 .zona-activa p {
     margin: 6px 0 0;
     font-size: 13px;
     color: #a7f3d0;
 }
-
-/* Zona común */
 .zona-comuna {
     background: #334155;
     padding: 14px;
     border-radius: 8px;
 }
-
 .zona-comuna p {
     margin: 6px 0 0;
     font-size: 13px;
     color: #cbd5e1;
 }
-
-/* Título de objetos */
 .titulo-objetos {
     margin-top: 20px !important;
 }
-
-/* Controles */
+.zona-item {
+    margin-bottom: 12px;
+}
+.zona-item > span {
+    float: right;
+    color: var(--text-dim);
+}
+.zona-item > span.plena {
+    color: #ef4444;
+    font-weight: bold;
+}
 .controles {
     margin-top: 16px;
     font-size: 12px;
     color: var(--text-dim);
-}
-
-/* Cargando */
-.cargando {
-    color: var(--text-dim);
-    animation: pulso 1.4s ease-in-out infinite;
-}
-
-@keyframes pulso {
-    50% {
-        opacity: 0.4;
-    }
 }
 
 </style>
