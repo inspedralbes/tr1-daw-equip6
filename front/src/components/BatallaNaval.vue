@@ -1,5 +1,152 @@
 <script setup>
-const emit = defineEmits(['volver']);
+    import { ref } from 'vue';
+
+    const emit = defineEmits(['volver']);
+
+    const casillasSeleccionadas = ref([]);
+    const mensajeBarco = ref('');
+    const barcosColocados = ref(0);
+    const barcos = ref([]);
+    const barcosTocados = ref([]);
+    const barcosHundidos = ref(0);
+    const disparos = ref([]);
+    const impactos = ref([]);
+    const fallos = ref([]); 
+    const partidaTerminada = ref(false);
+    const miTurno = ref(true);
+
+    function seleccionarCasilla(numero) {
+        if (barcosColocados.value >= 3) {
+            mensajeBarco.value = 'Ya has colocado los tres barcos.';
+            return;
+        }
+        if (casillaOcupada(numero)) {
+            mensajeBarco.value = 'Esa casilla ya está ocupada.';
+            return;
+        }
+
+        if (casillasSeleccionadas.value.includes(numero)) {
+            return;
+        }
+
+        if (casillasSeleccionadas.value.length >= 3) {
+            return;
+        }
+
+
+        casillasSeleccionadas.value.push(numero);
+
+        if (casillasSeleccionadas.value.length === 3) {
+            if (comprobarBarco()) {
+                barcosColocados.value++;
+                barcos.value.push([...casillasSeleccionadas.value]);
+
+                mensajeBarco.value = '¡Barco colocado correctamente!';
+
+                casillasSeleccionadas.value = [];
+            } else {
+                mensajeBarco.value = 'Las casillas deben estar juntas. Inténtalo otra vez.';
+                casillasSeleccionadas.value = [];
+            }
+        }
+    }
+
+    function comprobarBarco() {
+        if (casillasSeleccionadas.value.length !== 3) {
+            return false;
+        }
+
+        const casillas = casillasSeleccionadas.value.sort((a, b) => a - b);
+
+        // Comprobar horizontal
+        if (
+            Math.floor((casillas[0] - 1) / 10) === Math.floor((casillas[1] - 1) / 10) &&
+            Math.floor((casillas[1] - 1) / 10) === Math.floor((casillas[2] - 1) / 10) &&
+            casillas[1] === casillas[0] + 1 &&
+            casillas[2] === casillas[1] + 1
+        ) {
+            return true;
+        }
+
+        // Comprobar vertical
+        if (
+            casillas[1] === casillas[0] + 10 &&
+            casillas[2] === casillas[1] + 10
+        ) {
+            return true;
+        }
+
+        return false;
+    }
+
+    function disparar(numero) {
+        if (partidaTerminada.value) {
+            mensajeBarco.value = 'La partida ha terminado.';
+            return;
+        }
+        if (barcosColocados.value < 3) {
+            mensajeBarco.value = 'Primero tienes que colocar los tres barcos.';
+            return;
+        }
+        if (!miTurno.value) {
+            mensajeBarco.value = 'No es tu turno. Espera al rival.';
+            return;
+        }
+
+        if (disparos.value.includes(numero)) {
+            return;
+        }
+
+        disparos.value.push(numero);
+        miTurno.value = false;
+
+        // Comprobar si hemos acertado
+        if (esBarco(numero)) {
+            impactos.value.push(numero);
+            barcosTocados.value.push(numero);
+            mensajeBarco.value = '¡Tocado! Has acertado en un barco.';
+
+            const barco = barcos.value.find(b => b.includes(numero));
+
+            if (barco && comprobarBarcoHundido(barco)) {
+                barcosHundidos.value++;
+                mensajeBarco.value = '¡Barco hundido!';
+
+                if (barcosHundidos.value === 3) {
+                    partidaTerminada.value = true;
+                    mensajeBarco.value = '¡Has ganado la partida!';
+                }
+            }
+
+        } else {
+            fallos.value.push(numero);
+            mensajeBarco.value = '¡Agua! No has acertado.';
+        }
+    }
+
+    function simularTurnoRival() {
+        miTurno.value = true;
+        mensajeBarco.value = 'El rival ha terminado. ¡Vuelve a ser tu turno!';
+    }
+
+    function casillaOcupada(numero) {
+        for (let barco of barcos.value) {
+            if (barco.includes(numero)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    function esBarco(numero) {
+        return casillaOcupada(numero);
+    }
+    function comprobarBarcoHundido(barco) {
+        return barco.every(casilla =>
+            barcosTocados.value.includes(casilla)
+        );
+    }
 </script>
 
 <template>     <main class="batalla">
@@ -11,11 +158,15 @@ const emit = defineEmits(['volver']);
         <div>
             <h1>BATALLA NAVAL</h1>
             <p>Prepara tu flota y conquista el océano</p>
+
+            <button class="boton-volver" @click="emit('volver')">
+                ← Volver al mapa
+            </button>
         </div>
 
         <div class="estado-partida">
             <span class="punto"></span>
-            PARTIDA EN ESPERA
+            {{ miTurno ? 'TU TURNO' : 'TURNO DEL RIVAL' }}
         </div>
     </header>
 
@@ -47,6 +198,11 @@ const emit = defineEmits(['volver']);
                     v-for="numero in 100"
                     :key="numero"
                     class="casilla"
+                    :class="{ 
+                        seleccionada: casillasSeleccionadas.includes(numero), 
+                        barco: esBarco(numero)
+                    }"
+                    @click="seleccionarCasilla(numero)"
                 ></div>
             </div>
 
@@ -61,6 +217,11 @@ const emit = defineEmits(['volver']);
                     v-for="numero in 100"
                     :key="numero"
                     class="casilla"
+                    :class="{ 
+                        impacto: impactos.includes(numero),
+                        fallo: fallos.includes(numero)                        
+                    }"
+                    @click="disparar(numero)"
                 ></div>
             </div>
 
@@ -74,6 +235,13 @@ const emit = defineEmits(['volver']);
 
         <div class="flota">
             <h3>⚓ TU FLOTA</h3>
+            <p>Barcos colocados: {{ barcosColocados }} / 3</p>
+            <p v-if="barcosColocados === 3">
+                ¡Tu flota está preparada para combatir!
+            </p>
+            <button v-if="barcosColocados === 3">
+                ⚔️ Esperando al rival...
+            </button>
 
             <div class="barco">
                 <span>🚢</span>
@@ -98,12 +266,29 @@ const emit = defineEmits(['volver']);
                     <small>3 casillas</small>
                 </div>
             </div>
+            <button v-if="!miTurno" @click="simularTurnoRival">
+                🔄 Simular turno del rival
+            </button>
         </div>
 
         <div class="panel-mensaje">
             <div class="mensaje-icono">⚔️</div>
-            <h3>¡Prepárate para combatir!</h3>
-            <p>Cuando ambos jugadores estén preparados, comenzará la batalla.</p>
+
+            <h3 v-if="partidaTerminada">
+                🏆 ¡Has ganado la partida!
+            </h3>
+
+            <h3 v-else>
+                {{ miTurno ? '¡Tu turno de combate!' : '¡Espera al rival!' }}
+            </h3>
+
+            <p v-if="mensajeBarco">
+                {{ mensajeBarco }}
+            </p>
+
+            <p v-else>
+                Cuando ambos jugadores estén preparados, comenzará la batalla.
+            </p>
         </div>
 
     </section>
@@ -228,6 +413,7 @@ const emit = defineEmits(['volver']);
 .casilla {
     width: 32px;
     height: 32px;
+    box-sizing: border-box;
     background: #164e73;
     border: 1px solid #28709a;
     border-radius: 4px;
@@ -266,7 +452,6 @@ const emit = defineEmits(['volver']);
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: 12px;
 }
 
 .barco span {
@@ -302,6 +487,45 @@ const emit = defineEmits(['volver']);
     line-height: 1.6;
 }
 
+.boton-volver {
+    background: #0c2b45;
+    color: #00e5ff;
+    border: 1px solid #00e5ff;
+    padding: 10px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    margin-top: 10px;
+    transition: 0.2s;
+}
+
+.boton-volver:hover {
+    background: #00e5ff;
+    color: #0c2b45;
+}
+
+.casilla.seleccionada {
+    background: #00e5ff;
+    border-color: #ffffff;
+    box-shadow: 0 0 10px #00e5ff;
+}
+.casilla.barco {
+    background: #fbbf24;
+    border-color: #fde68a;
+}
+.casilla.disparada {
+    background: #ef4444;
+    border-color: #fca5a5;
+}
+.casilla.impacto {
+    background: #ef4444;
+    border-color: #fca5a5;
+}
+
+.casilla.fallo {
+    background: #64748b;
+    border-color: #94a3b8;
+}
 /* MÓVILES */
 @media (max-width: 600px) {
     .batalla {

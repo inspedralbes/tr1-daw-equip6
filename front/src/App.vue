@@ -63,11 +63,11 @@ onUnmounted(() => {
         @confirmar="entrar"
     />
     <BatallaNaval 
-        v-if="mostrarBatalla"
+        v-else-if="mostrarBatalla"
         @volver="mostrarBatalla = false"
     />
     <!-- PANTALLA 2: MAPA -->
-    <main v-else-if="!mostrarBatalla" class="mapa">
+    <main v-else class="mapa">
 
         <div class="contenido">
 
@@ -78,6 +78,10 @@ onUnmounted(() => {
                     Bienvenido,
                     <span class="nombre">{{ user.nom }}</span>
                 </h2>
+
+                <button @click="mostrarBatalla = true">
+                    ⚓ Probar Batalla Naval
+                </button>
 
                 <PhaserCanvas
                     :nom="user.nom"
