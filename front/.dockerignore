@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+
+node_modules/
+**/node_modules/
+
+front/dist/
+front/.vite/
+
+front/certs/
+*.key
+*.crt
+*.pem
+
+.vscode/
+.idea/

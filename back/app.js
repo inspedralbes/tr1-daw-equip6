@@ -14,7 +14,7 @@ const io = new Server(server, {
     }
 });
 
-const port = 3001;
+const PORT = process.env.PORT || 3000;
 let usuaris = new Map();
 
 io.on('connection', (socket) => {
@@ -65,6 +65,7 @@ io.on('connection', (socket) => {
             color: color,
             x: null,
             y: null,
+            zona: null,
             direccion: 'avall',
             moviendo: false
         });
@@ -100,7 +101,8 @@ io.on('connection', (socket) => {
                     x: usuario.x,
                     y: usuario.y,
                     direccion: usuario.direccion,
-                    moviendo: usuario.moviendo
+                    moviendo: usuario.moviendo,
+                    zona: usuario.zona   
                 });
             }
         }
@@ -137,6 +139,20 @@ io.on('connection', (socket) => {
 
     });
 
+    // Recibir y compartir la zona del jugador
+    socket.on('jugador:zona', (data) => {
+        let usuario = usuaris.get(socket.id);
+
+        if (usuario) {
+            usuario.zona = data.zona;
+
+            socket.broadcast.emit('jugador:zona', {
+                id: socket.id,
+                zona: data.zona
+            });
+        }
+    });
+    
     socket.on('disconnect', (reason) => {
         console.log('Cliente desconectado:', socket.id);
         console.log('Motivo:', reason);
@@ -150,6 +166,6 @@ io.on('connection', (socket) => {
 
 });
 
-server.listen(port, () => {
-    console.log(`Servidor Socket.IO escuchando en el puerto ${port}`);
+server.listen(PORT, "0.0.0.0", () => {
+    console.log(`Servidor Socket.IO escuchando en el puerto ${PORT}`);
 });
