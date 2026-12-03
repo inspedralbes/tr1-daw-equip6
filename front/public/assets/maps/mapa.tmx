@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="20" height="15" tilewidth="32" tileheight="32" infinite="0" nextlayerid="4" nextobjectid="9">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="20" height="15" tilewidth="32" tileheight="32" infinite="0" nextlayerid="4" nextobjectid="14">
+ <editorsettings>
+  <export target="mapa.json" format="json"/>
+ </editorsettings>
  <tileset firstgid="1" name="tileset_tiled" tilewidth="32" tileheight="32" tilecount="48" columns="12">
   <image source="../tilesets/tileset.png" width="384" height="128"/>
   <tile id="5">
@@ -55,10 +58,10 @@
 2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,3,3,3,3,1,
 1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,3,3,3,3,2,
 2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,3,3,3,3,1,
-1,2,1,2,1,2,1,2,1,2,25,26,25,26,1,3,3,3,3,2,
-2,1,2,1,2,1,2,1,2,1,26,25,26,25,2,3,3,3,3,1,
-1,2,1,2,1,2,1,2,1,2,25,26,25,26,1,3,3,3,3,2,
-2,1,2,1,2,1,2,1,2,1,26,25,26,25,2,3,3,3,3,1,
+1,2,1,2,1,2,1,2,1,2,1,5,1,5,1,3,3,3,3,2,
+2,1,2,1,2,1,2,1,2,1,5,1,5,1,2,3,3,3,3,1,
+1,2,9,2,1,9,1,2,1,9,1,5,9,5,1,3,3,3,3,2,
+2,1,2,1,2,1,2,1,2,1,5,1,5,1,2,3,3,3,3,1,
 1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2
 </data>
  </layer>
@@ -68,43 +71,61 @@
   </properties>
   <data encoding="csv">
 6,6,7,6,27,6,7,6,6,22,22,22,7,6,6,6,21,21,6,6,
-6,13,0,0,0,0,0,0,0,0,0,0,0,13,0,0,0,0,0,6,
+6,13,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,13,6,
 6,0,0,0,0,0,0,0,0,0,18,0,0,0,0,0,0,0,0,6,
 6,0,0,0,0,0,0,0,0,0,0,0,0,0,6,0,0,0,0,7,
-6,0,0,0,0,0,0,0,0,0,0,0,0,0,6,0,0,0,0,6,
+6,13,0,0,0,0,0,0,0,0,0,0,0,13,6,0,0,0,0,6,
 6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,0,0,0,0,6,
-6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,13,6,
+6,13,0,16,0,16,0,16,0,16,0,16,0,0,0,0,0,0,13,6,
 7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,
 7,0,0,0,0,0,0,0,0,0,0,0,0,0,6,0,0,0,0,6,
 6,0,0,0,0,0,0,0,0,0,0,0,0,0,6,0,0,0,0,6,
 6,0,0,0,0,0,0,0,0,0,0,0,0,0,6,0,0,0,0,7,
 6,0,0,0,0,0,0,0,0,0,0,0,0,0,6,0,0,0,0,6,
 6,0,0,0,0,0,0,0,0,0,0,0,0,0,6,0,0,0,0,6,
-6,13,0,0,0,0,0,0,0,0,0,0,0,0,6,0,0,0,13,6,
+6,13,16,0,0,16,0,13,0,16,0,0,16,13,6,0,0,0,13,6,
 6,6,6,6,6,8,6,6,8,6,6,6,6,6,6,6,6,6,6,6
 </data>
  </layer>
  <objectgroup id="3" name="Objectes">
-  <object id="1" name="" x="514.667" y="350.667" width="64" height="66.6667">
+  <object id="1" x="514.667" y="350.667" width="64" height="66.6667">
    <properties>
     <property name="tipus" value="spawn"/>
    </properties>
   </object>
-  <object id="4" name="Sala de Reunions" x="243.999966666667" y="32" width="205.333333333333" height="126.667">
+  <object id="4" name="Sala de Reunions" x="257.081" y="32" width="192.252" height="126.667">
    <properties>
     <property name="nomSala" value="Sala de Reunions"/>
     <property name="tipus" value="zona"/>
    </properties>
   </object>
-  <object id="6" name="classificacion" x="29.3333333333333" y="32" width="210.666666666667" height="124">
+  <object id="6" name="classificacion" x="29.3333" y="32" width="226.364" height="124">
    <properties>
     <property name="nomSala" value="classificacion"/>
     <property name="tipus" value="zona"/>
    </properties>
   </object>
-  <object id="7" name="survivor" x="318.666666666667" y="318.666666666667" width="130.666666666667" height="129.333333333333">
+  <object id="7" name="survivor" x="350.062" y="348.754" width="99.2717" height="99.2465">
    <properties>
     <property name="nomJoc" value="survivor"/>
+    <property name="tipus" value="zona"/>
+   </properties>
+  </object>
+  <object id="11" name="Batalla Naval" x="249.336" y="348.754" width="99.2717" height="99.2465">
+   <properties>
+    <property name="nomJoc" value="Batalla Naval"/>
+    <property name="tipus" value="zona"/>
+   </properties>
+  </object>
+  <object id="12" name="Tres en raya" x="130.885" y="350.663" width="99.2717" height="99.2465">
+   <properties>
+    <property name="nomJoc" value="Tres en raya"/>
+    <property name="tipus" value="zona"/>
+   </properties>
+  </object>
+  <object id="13" name="juego4" x="32.776" y="350.663" width="99.2717" height="99.2465">
+   <properties>
+    <property name="nomJoc" value="juego 4"/>
     <property name="tipus" value="zona"/>
    </properties>
   </object>
