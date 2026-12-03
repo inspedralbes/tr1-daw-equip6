@@ -153,6 +153,23 @@ io.on('connection', (socket) => {
         }
     });
     
+    // Recibir un mensaje de chat y reenviarlo a todos
+    socket.on('chat:enviar', (data) => {
+        let usuario = usuaris.get(socket.id);
+        if (!usuario) return;
+
+        let text = String(data.text || '').trim().slice(0, 300); // máximo 300 caracteres
+        if (text === '') return;
+
+        io.emit('chat:mensaje', {
+            id: socket.id,
+            nom: usuario.nom,
+            color: usuario.color,
+            text: text,
+            hora: Date.now()
+        });
+    });
+
     socket.on('disconnect', (reason) => {
         console.log('Cliente desconectado:', socket.id);
         console.log('Motivo:', reason);
