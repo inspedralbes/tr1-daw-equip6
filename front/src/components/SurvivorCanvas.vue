@@ -12,11 +12,11 @@ function handleFinPartida(milisegundos) {
 }
 
 function iniciarPartida() {
-    juego?.events.emit('survivor:start');
+    juego.events.emit('survivor:start');
 }
 
 function reiniciarPartida() {
-    juego?.events.emit('survivor:restart');
+    juego.events.emit('survivor:restart');
 }
 
 defineExpose({ iniciarPartida, reiniciarPartida });
@@ -48,7 +48,7 @@ onUnmounted(() => {
         ref="contenedor"
         class="contenedor-tablero"
         role="img"
-        aria-label="Tablero de Survivor con seis carriles y el jugador en el tercer carril"
+        aria-label="Tablero de Survivor con seis carriles"
     />
 </template>
 

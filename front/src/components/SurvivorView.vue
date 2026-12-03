@@ -5,20 +5,24 @@ import SurvivorCanvas from './SurvivorCanvas.vue';
 const emit = defineEmits(['salir']);
 const mostrarInstrucciones = ref(true);
 const tableroSurvivor = ref(null);
-const milisegundosTranscurridos = ref(0);
 const segundosTranscurridos = ref(0);
 const tiempoFinal = ref(null);
 let intervaloCronometro = null;
 let inicioPartida = 0;
 
-const tiempoFormateado = computed(() => {
-    const minutos = Math.floor(segundosTranscurridos.value / 60);
-    const segundos = segundosTranscurridos.value % 60;
-    const minutosFormateados = minutos.toString().padStart(2, '0');
-    const segundosFormateados = segundos.toString().padStart(2, '0');
+function formatearTiempo(milisegundos, incluirMilisegundos = false) {
+    const minutos = Math.floor(milisegundos / 60000);
+    const segundos = Math.floor(milisegundos / 1000) % 60;
+    const tiempo = `${minutos.toString().padStart(2, '0')}:${segundos.toString().padStart(2, '0')}`;
 
-    return `${minutosFormateados}:${segundosFormateados}`;
-});
+    if (!incluirMilisegundos) {
+        return tiempo;
+    }
+
+    return `${tiempo}.${(milisegundos % 1000).toString().padStart(3, '0')}`;
+}
+
+const tiempoFormateado = computed(() => formatearTiempo(segundosTranscurridos.value * 1000));
 
 function iniciarPartida() {
     if (intervaloCronometro !== null) {
@@ -33,13 +37,8 @@ function iniciarPartida() {
 function iniciarCronometro() {
     inicioPartida = performance.now();
     intervaloCronometro = setInterval(() => {
-        milisegundosTranscurridos.value = Math.floor(performance.now() - inicioPartida);
-        const segundosActuales = Math.floor(milisegundosTranscurridos.value / 1000);
-
-        if (segundosActuales !== segundosTranscurridos.value) {
-            segundosTranscurridos.value = segundosActuales;
-        }
-    }, 10);
+        segundosTranscurridos.value = Math.floor((performance.now() - inicioPartida) / 1000);
+    }, 1000);
 }
 
 function terminarPartida(milisegundos) {
@@ -48,29 +47,21 @@ function terminarPartida(milisegundos) {
         intervaloCronometro = null;
     }
 
-    milisegundosTranscurridos.value = milisegundos;
     segundosTranscurridos.value = Math.floor(milisegundos / 1000);
     tiempoFinal.value = milisegundos;
 }
 
 function volverAJugar() {
     tiempoFinal.value = null;
-    milisegundosTranscurridos.value = 0;
     segundosTranscurridos.value = 0;
     tableroSurvivor.value?.reiniciarPartida();
     iniciarCronometro();
 }
 
 const tiempoFinalFormateado = computed(() => {
-    if (tiempoFinal.value === null) {
-        return '';
-    }
-
-    const minutos = Math.floor(tiempoFinal.value / 60000);
-    const segundos = Math.floor(tiempoFinal.value / 1000) % 60;
-    const milisegundos = tiempoFinal.value % 1000;
-
-    return `${minutos.toString().padStart(2, '0')}:${segundos.toString().padStart(2, '0')}.${milisegundos.toString().padStart(3, '0')}`;
+    return tiempoFinal.value === null
+        ? ''
+        : formatearTiempo(tiempoFinal.value, true);
 });
 
 onUnmounted(() => {
@@ -112,7 +103,6 @@ onUnmounted(() => {
                     <li>Usa las flechas izquierda y derecha, o A y D, para cambiar de carril.</li>
                     <li>Los obstáculos caerán por carriles aleatorios.</li>
                     <li>Evita compartir carril con un obstáculo para no chocar.</li>
-                    <li>Los contornos muestran las zonas de colisión en tiempo real.</li>
                 </ul>
                 <div class="acciones">
                     <button

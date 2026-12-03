@@ -52,15 +52,6 @@ export class SurvivorScene extends Phaser.Scene {
         this.playerTop = playerY - avatarHeight * 0.6;
         this.playerBottom = playerY + avatarHeight * 0.4;
 
-        this.playerHitbox = this.add.rectangle(
-            playerX,
-            (this.playerTop + this.playerBottom) / 2,
-            avatarHalfWidth * 2,
-            this.playerBottom - this.playerTop,
-            0x00e5ff,
-            0.08
-        ).setStrokeStyle(2, 0x00e5ff);
-
         this.avatar = this.add.graphics({ x: playerX, y: playerY });
         this.avatar.fillStyle(0x00e5ff, 1);
         this.avatar.fillTriangle(
@@ -116,21 +107,12 @@ export class SurvivorScene extends Phaser.Scene {
             0xff5470
         );
         const hitboxSize = size * Math.SQRT2;
-        const hitbox = this.add.rectangle(
-            x,
-            y,
-            hitboxSize,
-            hitboxSize,
-            0xffd166,
-            0.06
-        ).setStrokeStyle(2, 0xffd166);
 
         sprite.setStrokeStyle(2, 0xffd166);
         sprite.setAngle(45);
         this.obstacles.push({
             lane,
             sprite,
-            hitbox,
             hitHalfHeight: hitboxSize / 2
         });
     }
@@ -144,13 +126,11 @@ export class SurvivorScene extends Phaser.Scene {
 
         for (const obstacle of this.obstacles) {
             obstacle.sprite.y += distance;
-            obstacle.hitbox.setY(obstacle.sprite.y);
         }
 
         this.obstacles = this.obstacles.filter((obstacle) => {
             if (obstacle.sprite.y > this.boardHeight + obstacle.hitHalfHeight) {
                 obstacle.sprite.destroy();
-                obstacle.hitbox.destroy();
                 return false;
             }
 
@@ -164,18 +144,9 @@ export class SurvivorScene extends Phaser.Scene {
             && obstacle.sprite.y - obstacle.hitHalfHeight <= this.playerBottom
         ));
 
-        this.playerHitbox.setStrokeStyle(2, colision ? 0xff304f : 0x00e5ff);
-        this.obstacles.forEach((obstacle) => {
-            obstacle.hitbox.setStrokeStyle(
-                2,
-                obstacle === colision ? 0xff304f : 0xffd166
-            );
-        });
-
         if (colision) {
             this.terminarPartida();
         }
-        //
     }
 
     handleKeyDown(event) {
@@ -204,7 +175,6 @@ export class SurvivorScene extends Phaser.Scene {
         this.playerLane = nextLane;
         const playerX = (this.playerLane + 0.5) * this.boardWidth / LANE_COUNT;
         this.avatar.setX(playerX);
-        this.playerHitbox.setX(playerX);
     }
 
     terminarPartida() {
