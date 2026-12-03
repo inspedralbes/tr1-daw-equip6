@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
 import SurvivorView from './components/SurvivorView.vue';
+import WebRTCLab from './components/WebRTCLab.vue';
 import { socket } from './services/socket.js';
 import { useUserStore } from './stores/user';
 import { useRoomStore } from './stores/room';
@@ -20,6 +21,7 @@ const chat = useChatStore(); // mensajes chat
 // Control de pantallas (true = login, false = mapa)
 const mostrarMenu = ref(true);
 const mostrarSurvivor = ref(false);
+const mostrarWebRTC = ref(false);
 const mensaje = ref('');
 
 // Nombre y color pendientes de que el servidor los acepte
@@ -113,6 +115,14 @@ function salirSurvivor() {
     mostrarSurvivor.value = false;
 }
 
+function abrirWebRTC() {
+    mostrarWebRTC.value = true;
+}
+
+function salirWebRTC() {
+    mostrarWebRTC.value = false;
+}
+
 // Limpiar listener
 onUnmounted(() => {
     socket.off('UserResposta');
@@ -135,6 +145,13 @@ onUnmounted(() => {
     <SurvivorView
         v-else-if="mostrarSurvivor"
         @salir="salirSurvivor"
+    />
+
+    <WebRTCLab
+        v-else-if="mostrarWebRTC"
+        :session-name="user.nom"
+        reuse-session
+        @salir="salirWebRTC"
     />
 
     <!-- PANTALLA 2: MAPA -->
@@ -168,6 +185,13 @@ onUnmounted(() => {
                     @click="abrirSurvivor"
                 >
                     Jugar Survivor
+                </button>
+                <button
+                    class="boton-webrtc"
+                    type="button"
+                    @click="abrirWebRTC"
+                >
+                    Videollamada directa
                 </button>
 
                 <!-- ESTADO DE PROXIMIDAD -->
@@ -292,7 +316,8 @@ onUnmounted(() => {
     color: var(--accent);
 }
 
-.boton-survivor {
+.boton-survivor,
+.boton-webrtc {
     width: 100%;
     margin-bottom: 20px;
     padding: 10px 14px;
@@ -305,7 +330,8 @@ onUnmounted(() => {
     cursor: pointer;
 }
 
-.boton-survivor:hover {
+.boton-survivor:hover,
+.boton-webrtc:hover {
     filter: brightness(1.12);
 }
 

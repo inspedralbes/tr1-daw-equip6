@@ -2,6 +2,12 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { socket } from '../services/socket.js';
 
+const props = defineProps({
+  sessionName: { type: String, default: '' },
+  reuseSession: { type: Boolean, default: false }
+});
+const emit = defineEmits(['salir']);
+
 const videoElement = ref(null);
 const remoteVideoElement = ref(null);
 const mediaStream = ref(null);
@@ -283,6 +289,8 @@ function handleSocketConnect() {
   socketConnected.value = true;
   if (pendingName.value) {
     socket.emit('User', { nom: pendingName.value, color: '#00e5ff' });
+  } else if (registered.value) {
+    socket.emit('jugadores:solicitar');
   }
 }
 
@@ -467,7 +475,7 @@ function handleSocketConnectError(error) {
 }
 
 onMounted(() => {
-  // Registra los listeners y conecta la pantalla independiente al lobby.
+  // Registra los listeners y reutiliza la sesión si se abrió desde el juego.
   socket.on('connect', handleSocketConnect);
   socket.on('disconnect', handleSocketDisconnect);
   socket.on('connect_error', handleSocketConnectError);
@@ -484,14 +492,20 @@ onMounted(() => {
   socket.on('webrtc:respuesta', handleAnswerSignal);
   socket.on('webrtc:ice', handleIceSignal);
   socket.on('webrtc:ice-config', handleIceConfig);
+  if (props.reuseSession) {
+    currentName.value = props.sessionName;
+    userName.value = props.sessionName;
+    registered.value = Boolean(props.sessionName);
+  }
   socketConnected.value = socket.connected;
   if (socket.connected) handleSocketConnect();
   else socket.connect();
 });
 
 onBeforeUnmount(() => {
-  // Detiene medios, quita listeners propios y cierra este socket de prueba.
-  stopPreview(false);
+  // Libera los medios y listeners, sin cerrar el socket compartido con el juego.
+  if (incomingInvitation.value) rejectInvitation();
+  stopPreview();
   socket.off('connect', handleSocketConnect);
   socket.off('disconnect', handleSocketDisconnect);
   socket.off('connect_error', handleSocketConnectError);
@@ -508,14 +522,25 @@ onBeforeUnmount(() => {
   socket.off('webrtc:respuesta', handleAnswerSignal);
   socket.off('webrtc:ice', handleIceSignal);
   socket.off('webrtc:ice-config', handleIceConfig);
-  socket.disconnect();
+  if (!props.reuseSession) socket.disconnect();
 });
 </script>
 
 <template>
   <main class="lab">
     <section class="content" aria-labelledby="page-title">
-      <h1 id="page-title">Prueba de videollamada</h1>
+      <header class="page-header">
+        <h1 id="page-title">Videollamada</h1>
+        <button
+          v-if="props.reuseSession"
+          class="back-button"
+          type="button"
+          :disabled="callActive || Boolean(incomingInvitation)"
+          @click="emit('salir')"
+        >
+          Volver al lobby
+        </button>
+      </header>
       <p class="connection-status" aria-live="polite">
         {{ socketConnected ? 'Conectado al servidor' : 'Conectando al servidor…' }}
       </p>
@@ -651,20 +676,13 @@ onBeforeUnmount(() => {
   </main>
 </template>
 
-<style>
+<style scoped>
 /* Base de la pantalla y formulario de acceso al lobby. */
-:root {
-  font-family: system-ui, sans-serif;
-  color: #222;
-  background: #f3f4f6;
-}
-
-* { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; }
-button { font: inherit; }
-.lab { min-height: 100vh; padding: 40px 20px; }
+.lab { min-height: 100vh; padding: 40px 20px; color: #222; background: #f3f4f6; }
 .content { width: min(100%, 680px); margin: 0 auto; }
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 h1 { margin: 0 0 8px; font-size: 28px; }
+.back-button { padding: 8px 12px; border: 1px solid #bbb; border-radius: 4px; background: #fff; cursor: pointer; }
 .connection-status { margin: 0; color: #555; font-size: 13px; }
 .login-form { display: grid; max-width: 360px; gap: 8px; margin-top: 20px; }
 .login-form input, .login-form button { min-height: 40px; padding: 8px 12px; font: inherit; }
