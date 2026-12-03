@@ -92,13 +92,47 @@ function makePeerConnection(callId) {
   };
   connection.onconnectionstatechange = () => {
     if (peerConnection !== connection) return;
-    if (connection.connectionState === 'connected') callStatus.value = 'Llamada conectada';
+    if (connection.connectionState === 'connected') {
+      callStatus.value = 'Llamada conectada';
+      checkConnectionRoute(connection);
+    }
     if (connection.connectionState === 'disconnected') callStatus.value = 'Conexión interrumpida';
     if (connection.connectionState === 'failed') {
       finishCall(true, 'No se pudo establecer la conexión.');
     }
   };
   return connection;
+}
+
+// Detecta si el par ICE seleccionado conecta directamente o usa un relé TURN.
+async function checkConnectionRoute(connection) {
+  try {
+    const stats = await connection.getStats();
+    if (peerConnection !== connection || connection.connectionState !== 'connected') return;
+
+    const reports = Array.from(stats.values());
+    const transport = reports.find((report) => (
+      report.type === 'transport' && report.selectedCandidatePairId
+    ));
+    const candidatePair = transport
+      ? stats.get(transport.selectedCandidatePairId)
+      : reports.find((report) => (
+        report.type === 'candidate-pair' && report.selected === true
+      ));
+    if (!candidatePair) return;
+
+    const localCandidate = stats.get(candidatePair.localCandidateId);
+    const remoteCandidate = stats.get(candidatePair.remoteCandidateId);
+    const usesRelay = localCandidate?.candidateType === 'relay'
+      || remoteCandidate?.candidateType === 'relay';
+    callStatus.value = usesRelay
+      ? 'Llamada conectada mediante TURN'
+      : 'Llamada conectada directamente';
+  } catch (error) {
+    if (peerConnection === connection) {
+      errorMessage.value = `No se pudo comprobar la ruta de conexión: ${error.message}`;
+    }
+  }
 }
 
 // Envia candidatos locales una vez publicada la oferta o respuesta.
