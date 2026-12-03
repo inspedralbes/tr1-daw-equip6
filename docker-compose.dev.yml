@@ -1,15 +1,64 @@
-#Para aixecar el compose de dev:
-#--> docker compose -f docker-compose.dev.yml up --build
-#
+# Para levantar el compose de dev:
+# --> docker compose -f docker-compose.dev.yml up --build
+
 services:
+  db:
+    build:
+      context: ./db
+      dockerfile: Dockerfile
+    container_name: pixel-plaza-db-dev
+    env_file:
+      - ${BACK_ENV_FILE:-./back/.env}
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-pixel_plaza}
+      MYSQL_USER: ${DB_USER:-pixel_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-pixel_pass}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_pass}
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data_dev:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--su-mysql", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+
+  phpmyadmin:
+    image: phpmyadmin:5.2.3-apache
+    container_name: pixel-plaza-pma-dev
+    env_file:
+      - ${BACK_ENV_FILE:-./back/.env}
+    environment:
+      PMA_HOST: ${DB_HOST:-db}
+      PMA_PORT: ${DB_PORT:-3306}
+    ports:
+      - "8081:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   back:
     build: ./back
     container_name: node-dev
+    env_file:
+      - ${BACK_ENV_FILE:-./back/.env}
     ports:
-      - "3000:3000"
+      - "${BACK_PORT:-3000}:3000"
     environment:
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-development}
       PORT: 3000
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
   front:
@@ -17,11 +66,15 @@ services:
       context: ./front
       dockerfile: Dockerfile.dev
     container_name: vue-dev
+    env_file:
+      - ./front/.env.development
     ports:
-      - "5173:5173"
+      - "${FRONT_PORT:-5173}:5173"
     volumes:
       - ./front:/app
       - /app/node_modules
     depends_on:
       - back
 
+volumes:
+  db_data_dev:
