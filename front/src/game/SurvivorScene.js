@@ -17,6 +17,7 @@ export class SurvivorScene extends Phaser.Scene {
         this.scale.on(Phaser.Scale.Events.RESIZE, this.drawBoard, this);
         this.input.keyboard.on('keydown', this.handleKeyDown, this);
         this.game.events.on('survivor:start', this.startObstacleSpawner, this);
+        this.game.events.on('survivor:restart', this.restartGame, this);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanupListeners, this);
         this.events.once(Phaser.Scenes.Events.DESTROY, this.cleanupListeners, this);
 
@@ -86,6 +87,19 @@ export class SurvivorScene extends Phaser.Scene {
             callback: this.spawnObstacle,
             callbackScope: this
         });
+    }
+
+    restartGame() {
+        if (this.obstacleSpawner) {
+            this.time.removeEvent(this.obstacleSpawner);
+        }
+
+        this.obstacleSpawner = null;
+        this.partidaIniciada = false;
+        this.partidaTerminada = false;
+        this.playerLane = 2;
+        this.drawBoard(this.scale.gameSize);
+        this.startObstacleSpawner();
     }
 
     spawnObstacle() {
@@ -207,5 +221,6 @@ export class SurvivorScene extends Phaser.Scene {
         this.scale.off(Phaser.Scale.Events.RESIZE, this.drawBoard, this);
         this.input.keyboard.off('keydown', this.handleKeyDown, this);
         this.game.events.off('survivor:start', this.startObstacleSpawner, this);
+        this.game.events.off('survivor:restart', this.restartGame, this);
     }
 }

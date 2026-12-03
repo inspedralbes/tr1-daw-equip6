@@ -15,7 +15,11 @@ function iniciarPartida() {
     juego?.events.emit('survivor:start');
 }
 
-defineExpose({ iniciarPartida });
+function reiniciarPartida() {
+    juego?.events.emit('survivor:restart');
+}
+
+defineExpose({ iniciarPartida, reiniciarPartida });
 
 onMounted(() => {
     juego = new Phaser.Game({

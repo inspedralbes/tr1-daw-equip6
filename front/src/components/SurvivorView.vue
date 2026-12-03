@@ -25,6 +25,12 @@ function iniciarPartida() {
         return;
     }
 
+    iniciarCronometro();
+    mostrarInstrucciones.value = false;
+    tableroSurvivor.value?.iniciarPartida();
+}
+
+function iniciarCronometro() {
     inicioPartida = performance.now();
     intervaloCronometro = setInterval(() => {
         milisegundosTranscurridos.value = Math.floor(performance.now() - inicioPartida);
@@ -34,8 +40,6 @@ function iniciarPartida() {
             segundosTranscurridos.value = segundosActuales;
         }
     }, 10);
-    mostrarInstrucciones.value = false;
-    tableroSurvivor.value?.iniciarPartida();
 }
 
 function terminarPartida(milisegundos) {
@@ -47,6 +51,14 @@ function terminarPartida(milisegundos) {
     milisegundosTranscurridos.value = milisegundos;
     segundosTranscurridos.value = Math.floor(milisegundos / 1000);
     tiempoFinal.value = milisegundos;
+}
+
+function volverAJugar() {
+    tiempoFinal.value = null;
+    milisegundosTranscurridos.value = 0;
+    segundosTranscurridos.value = 0;
+    tableroSurvivor.value?.reiniciarPartida();
+    iniciarCronometro();
 }
 
 const tiempoFinalFormateado = computed(() => {
@@ -134,10 +146,17 @@ onUnmounted(() => {
                 <div class="acciones">
                     <button
                         type="button"
-                        class="boton-principal"
+                        class="boton-secundario"
                         @click="emit('salir')"
                     >
                         Volver al lobby
+                    </button>
+                    <button
+                        type="button"
+                        class="boton-principal"
+                        @click="volverAJugar"
+                    >
+                        Volver a jugar
                     </button>
                 </div>
             </section>
