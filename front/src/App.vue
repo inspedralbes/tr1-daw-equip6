@@ -20,6 +20,12 @@ let dadesPendents = null;
 // Datos del mapa
 const elementsMapa = ref([]);
 
+// Lista de jugadores
+const jugadores = ref([]);
+const idPartida = ref('');
+const jugadorPendiente = ref(null);
+const invitacionRecibida = ref(null);
+
 // Zona donde está George
 const zonaActiva = ref(null);
 
@@ -31,10 +37,52 @@ onMounted(() => {
         if (respuesta.correcte) {
             user.setUsuari(dadesPendents); // se guarda en Pinia solo si el servidor acepta
             mostrarMenu.value = false;
+            socket.emit('jugadores:solicitar');
             mensaje.value = '';
         } else {
             mensaje.value = respuesta.missatge;
         }
+    });
+
+    // Recibir la lista de jugadores
+    socket.on('jugadores:actuals', (data) => {
+        jugadores.value = data.jugadores;
+    });
+
+    // Cuando se crea la partida, enviar la invitación
+    socket.on('juego:creado', (data) => {
+        idPartida.value = data.id;
+
+        socket.emit('juego:invitar', {
+            idPartida: data.id,
+            idJugador: jugadorPendiente.value
+        });
+
+        jugadorPendiente.value = null;
+    });
+
+    // Recibir invitaciones de otros jugadores
+    socket.on('juego:invitacion', (data) => {
+        invitacionRecibida.value = data;
+    });
+
+    // Cuando comienza la partida
+    socket.on('juego:iniciado', (data) => {
+        console.log('Partida iniciada:', data);
+
+        idPartida.value = data.idPartida;
+        invitacionRecibida.value = null;
+        mostrarBatalla.value = true;
+    });
+ 
+
+    // Actualizar lista cuando alguien entra o sale
+    socket.on('usuario:entrar', () => {
+        socket.emit('jugadores:solicitar');
+    });
+
+    socket.on('usuario:salir', () => {
+        socket.emit('jugadores:solicitar');
     });
 });
 
@@ -48,10 +96,36 @@ function entrar(dades) {
         color: dades.color
     });
 }
+// Invitar a un jugador
+function invitarJugador(idJugador) {
+    jugadorPendiente.value = idJugador;
+
+    socket.emit('juego:crear', {
+        tipo: 'batalla-naval'
+    });
+}
+// Aceptar invitación
+function aceptarInvitacion() {
+    console.log('Aceptando invitación:', invitacionRecibida.value);
+    console.log('Socket conectado:', socket.connected);
+
+    socket.emit('juego:aceptar', {
+        idPartida: invitacionRecibida.value.idPartida
+    });
+}
+
+// Rechazar invitación
+function rechazarInvitacion() {
+    invitacionRecibida.value = null;
+}
 
 // Limpiar listener
 onUnmounted(() => {
     socket.off('UserResposta');
+    socket.off('jugadores:actuals');
+    socket.off('usuario:entrar');
+    socket.off('usuario:salir');
+    socket.off('juego:creado');
 });
 </script>
 
@@ -68,6 +142,16 @@ onUnmounted(() => {
     />
     <!-- PANTALLA 2: MAPA -->
     <main v-else class="mapa">
+        <div v-if="invitacionRecibida" class="invitacion">
+            <h3>¡Has recibido una invitación!</h3>
+
+            <p>{{ invitacionRecibida.nom }} te invita a jugar.</p>
+
+            <div class="botones-invitacion">
+                <button @click="aceptarInvitacion">Aceptar</button>
+                <button @click="rechazarInvitacion">Rechazar</button>
+            </div>
+        </div>
 
         <div class="contenido">
 
@@ -127,6 +211,23 @@ onUnmounted(() => {
                     </p>
 
                 </div>
+
+                <!-- JUGADORES CONECTADOS -->
+                <h3>Jugadores conectados</h3>
+
+                <ul>
+                    <li v-for="jugador in jugadores" :key="jugador.id">
+                        {{ jugador.nom }}
+
+                        <button @click="invitarJugador(jugador.id)">
+                            Invitar
+                        </button>
+                    </li>
+                </ul>
+
+                <p v-if="jugadores.length === 0">
+                    No hay otros jugadores conectados.
+                </p>
 
                 <!-- OBJETOS DEL MAPA -->
                 <h3 class="titulo-objetos">

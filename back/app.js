@@ -1,5 +1,6 @@
 const http = require('http');
 const { Server } = require('socket.io');
+const { randomUUID } = require('crypto');
 
 const server = http.createServer();
 
@@ -16,10 +17,115 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 let usuaris = new Map();
+let partidasJuegos = new Map();
+
+// Gestión de partidas de los juegos
 
 io.on('connection', (socket) => {
+    socket.onAny((evento, ...datos) => {
+        console.log('Evento recibido:', evento, datos);
+    });
 
     console.log('Cliente conectado:', socket.id);
+
+    socket.on('juego:crear', (data) => {
+        if (!usuaris.has(socket.id)) {
+            return;
+        }
+
+        let tipoJuego = data.tipo;
+        let idPartida = randomUUID();    
+
+        partidasJuegos.set(idPartida, {
+            id: idPartida,
+            tipo: tipoJuego,
+            jugadores: [socket.id]
+        });
+
+        socket.emit('juego:creado', {
+            id: idPartida,
+            tipo: tipoJuego
+        });
+        console.log('Partida creada:', idPartida, 'Tipo:', tipoJuego);
+    })
+    socket.on('juego:invitar', (data) => {
+        if (!usuaris.has(socket.id)) {
+            return;
+        }
+
+        let partida = partidasJuegos.get(data.idPartida);
+
+        if (!partida) {
+            return;
+        }
+
+        if (!partida.jugadores.includes(socket.id)) {
+            return;
+        }
+
+        let jugadorInvitado = usuaris.get(data.idJugador);
+
+        if (!jugadorInvitado) {
+            return;
+        }
+
+        if (data.idJugador === socket.id) {
+            return;
+        }
+
+        partida.jugadorInvitado = data.idJugador;
+
+        let jugador = usuaris.get(socket.id);
+
+        io.to(data.idJugador).emit('juego:invitacion', {
+            idPartida: partida.id,
+            tipo: partida.tipo,
+            idJugador: socket.id,
+            nom: jugador.nom
+        });
+        console.log('Invitación enviada a:', jugadorInvitado.nom);
+        console.log('Invitacion recibida:', data)
+    })
+
+    // Aceptar una invitación
+    socket.on('juego:aceptar', (data) => {
+
+        console.log('Petición para aceptar partida:', data);
+        console.log('ID del socket que acepta:', socket.id);
+console.log('Partida encontrada:', partidasJuegos.has(data.idPartida));
+        if (!usuaris.has(socket.id)) {
+            return;
+        }
+
+        let partida = partidasJuegos.get(data.idPartida);
+
+        if (!partida) {
+            return;
+        }
+
+        if (partida.jugadorInvitado !== socket.id) {
+            return;
+        }
+        if (partida.jugadores.length >= 2) {
+            return;
+        }
+
+        partida.jugadores.push(socket.id);
+
+        partida.jugadorInvitado = null;
+
+        io.to(partida.jugadores[0]).emit('juego:iniciado', {
+            idPartida: partida.id,
+            tipo: partida.tipo
+        });
+
+        socket.emit('juego:iniciado', {
+            idPartida: partida.id,
+            tipo: partida.tipo
+        });
+        console.log('Aceptación recibida:', data);  
+
+    });
 
     if (socket.recovered) {
         console.log('Estado de la conexión recuperado correctamente');

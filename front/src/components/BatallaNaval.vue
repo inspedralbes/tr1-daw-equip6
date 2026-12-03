@@ -1,5 +1,6 @@
 <script setup>
-    import { ref } from 'vue';
+    import { ref, onUnmounted } from 'vue';
+    import { socket } from '../services/socket.js'
 
     const emit = defineEmits(['volver']);
 
@@ -14,6 +15,47 @@
     const fallos = ref([]); 
     const partidaTerminada = ref(false);
     const miTurno = ref(true);
+    const idPartida = ref('');
+    const invitacionRecibida = ref(null);
+
+    function escucharPartidaCreada(data) {
+        idPartida.value = data.id;
+        console.log('Partida creada:', data);
+    }
+    function recibirInvitacion(data) {
+        invitacionRecibida.value = data;
+        console.log('Invitación recibida:', data);
+    }
+    function escucharPartidaIniciada(data) {
+        idPartida.value = data.idPartida;
+        invitacionRecibida.value = null;
+
+        console.log('La partida ha comenzado:', data);
+    }
+    socket.on('juego:iniciado', escucharPartidaIniciada);
+
+    function aceptarInvitacion() {
+        socket.emit('juego:aceptar', {
+            idPartida: invitacionRecibida.value.idPartida
+        });
+    }
+    function rechazarInvitacion() {
+        invitacionRecibida.value = null;
+    }
+    socket.on('juego:invitacion', recibirInvitacion);
+    
+    function crearPartida() {
+        socket.emit('juego:crear', {
+            tipo: 'batalla-naval'
+        })
+    }
+    socket.on('juego:creado', escucharPartidaCreada);
+
+    onUnmounted(() => {
+        socket.off('juego:creado', escucharPartidaCreada);
+        socket.off('juego:invitacion', recibirInvitacion);
+        socket.off('juego:iniciado', escucharPartidaIniciada);
+    });
 
     function seleccionarCasilla(numero) {
         if (barcosColocados.value >= 3) {
@@ -149,7 +191,24 @@
     }
 </script>
 
-<template>     <main class="batalla">
+<template>     
+
+<main class="batalla">
+
+    <div v-if="invitacionRecibida" class="invitacion">
+        <h3>¡Has recibido una invitación!</h3>
+
+        <p>{{ invitacionRecibida.nom }} te invita a jugar.</p>
+        <div class="botones-invitacion">
+            <button @click="aceptarInvitacion">
+                Aceptar
+            </button>
+
+            <button @click="rechazarInvitacion">
+                Rechazar
+            </button>
+        </div>
+    </div>
 
     <!-- CABECERA -->
     <header class="cabecera">
@@ -236,6 +295,13 @@
         <div class="flota">
             <h3>⚓ TU FLOTA</h3>
             <p>Barcos colocados: {{ barcosColocados }} / 3</p>
+
+            <button @click="crearPartida">
+                Crear partida de prueba
+            </button>
+            <p v-if="idPartida">
+                ID de la partida: {{ idPartida }}
+            </p>
             <p v-if="barcosColocados === 3">
                 ¡Tu flota está preparada para combatir!
             </p>
