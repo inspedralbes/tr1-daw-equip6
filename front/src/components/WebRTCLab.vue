@@ -46,6 +46,7 @@ let activePeerId = null;
 let pendingCandidates = [];
 let queuedLocalCandidates = [];
 let localCandidatesReady = false;
+let turnIceServers = [];
 const stunUrl = import.meta.env.VITE_STUN_URL || 'stun:stun.l.google.com:19302';
 
 function addPlayer(player) {
@@ -72,7 +73,7 @@ function makePeerConnection(callId) {
   queuedLocalCandidates = [];
   localCandidatesReady = false;
   const connection = new RTCPeerConnection({
-    iceServers: [{ urls: stunUrl }]
+    iceServers: [{ urls: stunUrl }, ...turnIceServers]
   });
   mediaStream.value.getTracks().forEach((track) => {
     connection.addTrack(track, mediaStream.value);
@@ -309,6 +310,7 @@ function finishCall(notifyPeer = true, status = 'Sin llamada') {
   activeCallId = null;
   activePeerId = null;
   callActive.value = false;
+  turnIceServers = [];
   pendingCandidates = [];
   queuedLocalCandidates = [];
   localCandidatesReady = false;
@@ -409,6 +411,12 @@ function handleIceSignal(data) {
   reportAsyncError(handleIceCandidate(data));
 }
 
+// Guarda la configuracion TURN temporal que el servidor asigna a esta llamada.
+function handleIceConfig(data) {
+  if (data.llamadaId !== activeCallId || !Array.isArray(data.iceServers)) return;
+  turnIceServers = data.iceServers;
+}
+
 // Conserva el ID de llamada del servidor para poder aceptar, cancelar o colgar.
 function handleCallState(data) {
   activeCallId = data.llamadaId;
@@ -441,6 +449,7 @@ onMounted(() => {
   socket.on('webrtc:oferta', handleOfferSignal);
   socket.on('webrtc:respuesta', handleAnswerSignal);
   socket.on('webrtc:ice', handleIceSignal);
+  socket.on('webrtc:ice-config', handleIceConfig);
   socketConnected.value = socket.connected;
   if (socket.connected) handleSocketConnect();
   else socket.connect();
@@ -464,6 +473,7 @@ onBeforeUnmount(() => {
   socket.off('webrtc:oferta', handleOfferSignal);
   socket.off('webrtc:respuesta', handleAnswerSignal);
   socket.off('webrtc:ice', handleIceSignal);
+  socket.off('webrtc:ice-config', handleIceConfig);
   socket.disconnect();
 });
 </script>

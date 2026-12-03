@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 const http = require('http');
 const { Server } = require('socket.io');
 const { createCallSignaling } = require('./callSignaling');
@@ -17,7 +19,15 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 let usuaris = new Map();
-const callSignaling = createCallSignaling(io, usuaris);
+const turnUrls = (process.env.TURN_URLS || '')
+    .split(',')
+    .map((url) => url.trim())
+    .filter(Boolean);
+const callSignaling = createCallSignaling(io, usuaris, {
+    turnUrls,
+    turnSecret: process.env.TURN_SHARED_SECRET || '',
+    credentialTtlSeconds: Number(process.env.TURN_CREDENTIAL_TTL_SECONDS || 3600)
+});
 
 io.on('connection', (socket) => {
     callSignaling.register(socket);

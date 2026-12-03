@@ -1,10 +1,44 @@
-const { randomUUID } = require('crypto');
+const { createHmac, randomUUID } = require('crypto');
 
 const INVITATION_TIMEOUT_MS = 30_000;
 
-function createCallSignaling(io, users) {
+function createCallSignaling(io, users, options = {}) {
+    const turnUrls = options.turnUrls || [];
+    const turnSecret = options.turnSecret || '';
+    const credentialTtlSeconds = options.credentialTtlSeconds === undefined
+        ? 3600
+        : options.credentialTtlSeconds;
+    const now = options.now || Date.now;
+
+    if (!Array.isArray(turnUrls) || turnUrls.some((url) => (
+        typeof url !== 'string' || !/^turns?:/.test(url)
+    ))) {
+        throw new TypeError('TURN_URLS must contain valid turn: or turns: URLs.');
+    }
+    if (Boolean(turnUrls.length) !== Boolean(turnSecret)) {
+        throw new Error('TURN_URLS and TURN_SHARED_SECRET must be configured together.');
+    }
+    if (!Number.isInteger(credentialTtlSeconds) || credentialTtlSeconds <= 0) {
+        throw new TypeError('TURN_CREDENTIAL_TTL_SECONDS must be a positive integer.');
+    }
+    if (typeof now !== 'function') {
+        throw new TypeError('The TURN credential clock must be a function.');
+    }
+
     const calls = new Map();
     const callBySocket = new Map();
+
+    // Firma credenciales temporales compatibles con la autenticacion REST de Coturn.
+    function createTurnIceServers(callId) {
+        if (turnUrls.length === 0) return [];
+
+        const username = `${Math.floor(now() / 1000) + credentialTtlSeconds}:${callId}`;
+        const credential = createHmac('sha1', turnSecret)
+            .update(username)
+            .digest('base64');
+
+        return [{ urls: turnUrls, username, credential }];
+    }
 
     function emitError(socket, code, message) {
         socket.emit('llamada:error', { code, message });
@@ -125,6 +159,15 @@ function createCallSignaling(io, users) {
             clearTimeout(call.timeout);
             call.timeout = null;
             call.status = 'active';
+            const iceServers = createTurnIceServers(call.id);
+            if (iceServers.length > 0) {
+                [call.callerId, call.calleeId].forEach((socketId) => {
+                    io.to(socketId).emit('webrtc:ice-config', {
+                        llamadaId: call.id,
+                        iceServers
+                    });
+                });
+            }
             io.to(call.callerId).emit('llamada:responder', {
                 llamadaId: call.id,
                 aceptada: true
