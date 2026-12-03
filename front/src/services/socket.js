@@ -1,5 +1,7 @@
 import { io } from 'socket.io-client';
 
-export const socket = io(import.meta.env.VITE_SOCKET_URL, {
+const socketUrl = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+
+export const socket = io(socketUrl, {
     autoConnect: false
 });

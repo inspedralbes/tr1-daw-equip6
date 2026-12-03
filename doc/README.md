@@ -136,6 +136,8 @@ flowchart LR
 En el sprint 2, la zona de contacto abrirá un panel para iniciar videollamadas. Socket.IO intercambiará los mensajes necesarios para establecer la conexión. Una vez conectados, WebRTC transmitirá en directo el vídeo de la cámara y el audio del micrófono únicamente entre los jugadores que participen en la llamada y mientras esté activa.
 
 El audio y el vídeo se comparten en directo únicamente entre los jugadores que participan en la videollamada y mientras esta esté activa. WebRTC intenta conectar sus navegadores directamente. Si la conexión directa falla y hay un servidor TURN configurado, este retransmite el audio y el vídeo entre los participantes de esa misma llamada.
+
+La pantalla de prueba usa un servidor STUN para descubrir direcciones de conexión. STUN no retransmite el audio ni el vídeo y no garantiza la conexión en todas las redes; para cubrir esos casos hará falta un servidor TURN con credenciales temporales. En producción, Socket.IO usa el mismo origen HTTPS y Nginx reenvía `/socket.io/` al backend. `VITE_SOCKET_URL` permite indicar otro origen y `VITE_STUN_URL` cambiar el servidor STUN.
 ### Protocolo de comunicación
 
 Al entrar en la zona de contacto, se abre un panel con los jugadores conectados al lobby. El usuario elige a un jugador y le envía una invitación. La videollamada empieza cuando el otro jugador acepta.

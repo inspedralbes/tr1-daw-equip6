@@ -46,6 +46,7 @@ let activePeerId = null;
 let pendingCandidates = [];
 let queuedLocalCandidates = [];
 let localCandidatesReady = false;
+const stunUrl = import.meta.env.VITE_STUN_URL || 'stun:stun.l.google.com:19302';
 
 function addPlayer(player) {
   if (!player?.id || player.id === socket.id) return;
@@ -70,7 +71,9 @@ function sendSignal(event, data) {
 function makePeerConnection(callId) {
   queuedLocalCandidates = [];
   localCandidatesReady = false;
-  const connection = new RTCPeerConnection({ iceServers: [] });
+  const connection = new RTCPeerConnection({
+    iceServers: [{ urls: stunUrl }]
+  });
   mediaStream.value.getTracks().forEach((track) => {
     connection.addTrack(track, mediaStream.value);
   });
