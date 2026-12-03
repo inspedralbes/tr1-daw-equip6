@@ -157,12 +157,14 @@ Cada juego tiene su propia clasificación. A partir del sprint 2, el servidor gu
 | `partida:resultado` | Navegador → servidor | El jugador acaba una partida y envía su resultado. A partir del sprint 2, el servidor lo guarda antes de devolver la clasificación actualizada. | `juegoId`, `resultado` en puntos o tiempo, según el juego |
 | `clasificacion:datos` | Servidor → navegador | El servidor devuelve la clasificación del juego consultado en el lobby o la del juego que se acaba de jugar. | `juegoId`, `posicionPropia`, `entradas` con `nombre`, `resultado` y `posicion` |
 | `llamada:solicitar` | Navegador → servidor | Un jugador elige a otro desde el panel de contacto e inicia una invitación. | `destinatarioId` |
+| `llamada:estado` | Servidor → navegador que llama | El servidor confirma que la invitación fue enviada. | `llamadaId`, `estado` (`invitando`) |
 | `llamada:invitacion` | Servidor → jugador invitado | El servidor entrega la invitación. | `llamadaId`, `remitenteId`, `nombreRemitente` |
 | `llamada:responder` | Jugador invitado → servidor → jugador que invitó | El jugador invitado acepta o rechaza la llamada. | `llamadaId`, `aceptada` |
 | `webrtc:oferta` | Jugador que inició la llamada → servidor → otro jugador | Tras la aceptación, el navegador que inició la llamada envía la oferta WebRTC. | `llamadaId`, `oferta` con `type` y `sdp` |
 | `webrtc:respuesta` | Jugador que recibió la oferta → servidor → otro jugador | El navegador que recibió la oferta genera la respuesta WebRTC. | `llamadaId`, `respuesta` con `type` y `sdp` |
 | `webrtc:ice` | Cualquiera de los navegadores → servidor → otro navegador | Un navegador descubre un candidato ICE que puede utilizarse para establecer la conexión. | `llamadaId`, `candidato` con `candidate`, `sdpMid` y `sdpMLineIndex` |
-| `llamada:finalizar` | Navegador → servidor → otro jugador | Uno de los jugadores cuelga. Si se desconecta, el servidor avisa al otro participante. | `llamadaId` |
+| `llamada:finalizar` | Navegador → servidor → otro jugador | Uno de los jugadores cuelga, la invitación caduca o se desconecta un participante. | `llamadaId`; el servidor añade `motivo` |
+| `llamada:error` | Servidor → navegador | Una solicitud o señalización no es válida, el destinatario no está disponible o un jugador está ocupado. | `code`, `message` |
 
 Socket.IO transporta la señalización de la llamada. Una vez establecida la conexión, WebRTC transmite el audio y el vídeo en directo únicamente entre los participantes mientras la llamada esté activa.
 

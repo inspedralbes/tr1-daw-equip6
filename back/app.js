@@ -1,5 +1,6 @@
 const http = require('http');
 const { Server } = require('socket.io');
+const { createCallSignaling } = require('./callSignaling');
 
 const server = http.createServer();
 
@@ -16,8 +17,10 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 let usuaris = new Map();
+const callSignaling = createCallSignaling(io, usuaris);
 
 io.on('connection', (socket) => {
+    callSignaling.register(socket);
 
     console.log('Cliente conectado:', socket.id);
 
@@ -161,6 +164,7 @@ io.on('connection', (socket) => {
             id: socket.id
         });
 
+        callSignaling.disconnect(socket.id);
         usuaris.delete(socket.id);
     });
 
