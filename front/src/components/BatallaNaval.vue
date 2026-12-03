@@ -3,9 +3,11 @@
     import { socket } from '../services/socket.js'
 
     const emit = defineEmits(['volver']);
+    const props = defineProps(['idPartida']);
 
     const casillasSeleccionadas = ref([]);
     const mensajeBarco = ref('');
+    const partidaPreparada = ref(false);
     const barcosColocados = ref(0);
     const barcos = ref([]);
     const barcosTocados = ref([]);
@@ -13,10 +15,12 @@
     const disparos = ref([]);
     const impactos = ref([]);
     const fallos = ref([]); 
+    const disparosRecibidos = ref([]);
     const partidaTerminada = ref(false);
     const miTurno = ref(true);
     const idPartida = ref('');
     const invitacionRecibida = ref(null);
+    const heGanado = ref(false);
 
     function escucharPartidaCreada(data) {
         idPartida.value = data.id;
@@ -32,8 +36,7 @@
 
         console.log('La partida ha comenzado:', data);
     }
-    socket.on('juego:iniciado', escucharPartidaIniciada);
-
+    
     function aceptarInvitacion() {
         socket.emit('juego:aceptar', {
             idPartida: invitacionRecibida.value.idPartida
@@ -42,19 +45,81 @@
     function rechazarInvitacion() {
         invitacionRecibida.value = null;
     }
-    socket.on('juego:invitacion', recibirInvitacion);
     
     function crearPartida() {
         socket.emit('juego:crear', {
             tipo: 'batalla-naval'
         })
     }
+
+    socket.on('juego:iniciado', escucharPartidaIniciada);
+    socket.on('juego:invitacion', recibirInvitacion);
     socket.on('juego:creado', escucharPartidaCreada);
+    socket.on('juego:preparado', (data) => {
+
+        partidaPreparada.value = true;
+        miTurno.value = data.miTurno;
+
+        if (miTurno.value) {
+            mensajeBarco.value = '¡Los dos jugadores están preparados! Empiezas tú.';
+        } else {
+            mensajeBarco.value = '¡Los dos jugadores están preparados! Empieza el rival.';
+        }
+    });
+
+    socket.on('juego:turno', (data) => {
+        miTurno.value = data.miTurno;
+    });
+
+    socket.on('juego:resultado-disparo', (data) => {
+        if (data.acertado) {
+            impactos.value.push(data.casilla);
+            mensajeBarco.value = '¡Tocado! Has acertado en un barco enemigo.';
+        } else {
+            fallos.value.push(data.casilla);
+            mensajeBarco.value = '¡Agua! No has acertado.';
+        }
+    });
+
+    socket.on('juego:recibir-disparo', (data) => {
+        disparosRecibidos.value.push(data.casilla);
+
+        if (data.acertado) {
+            mensajeBarco.value = '¡El rival ha acertado en uno de tus barcos!';
+        } else {
+            mensajeBarco.value = 'El rival ha disparado al agua.';
+        }
+    });
+
+    socket.on('juego:barco-hundido', (data) => {
+        if (data.idJugador === socket.id) {
+            barcosHundidos.value++;
+            mensajeBarco.value = '¡Has hundido un barco enemigo!';
+        } else {
+            mensajeBarco.value = '¡El rival ha hundido uno de tus barcos!';
+        }
+    });
+
+    socket.on('juego:finalizada', (data) => {
+        partidaTerminada.value = true;
+        heGanado.value = data.ganador === socket.id;
+
+        if (data.ganador === socket.id) {
+            mensajeBarco.value = '¡Enhorabuena! Has ganado la partida.';
+        } else {
+            mensajeBarco.value = '¡Has perdido! El rival ha hundido todos tus barcos.';
+        }
+    });
 
     onUnmounted(() => {
         socket.off('juego:creado', escucharPartidaCreada);
         socket.off('juego:invitacion', recibirInvitacion);
         socket.off('juego:iniciado', escucharPartidaIniciada);
+        socket.off('juego:preparado');
+        socket.off('juego:turno');
+        socket.off('juego:resultado-disparo');
+        socket.off('juego:recibir-disparo');
+        socket.off('juego:finalizada');
     });
 
     function seleccionarCasilla(numero) {
@@ -86,9 +151,16 @@
                 mensajeBarco.value = '¡Barco colocado correctamente!';
 
                 casillasSeleccionadas.value = [];
-            } else {
-                mensajeBarco.value = 'Las casillas deben estar juntas. Inténtalo otra vez.';
-                casillasSeleccionadas.value = [];
+
+                // Cuando estén colocados los tres barcos
+                if (barcosColocados.value === 3) {
+                    socket.emit('juego:barcos', {
+                        idPartida: props.idPartida,
+                        barcos: barcos.value
+                    });
+
+                    mensajeBarco.value = '¡Flota preparada! Esperando al rival.';
+                }
             }
         }
     }
@@ -139,8 +211,15 @@
             return;
         }
 
+        // Enviar el disparo al servidor
+        socket.emit('juego:disparar', {
+            idPartida: props.idPartida,
+            casilla: numero
+        });
+
         disparos.value.push(numero);
         miTurno.value = false;
+        return;
 
         // Comprobar si hemos acertado
         if (esBarco(numero)) {
@@ -339,9 +418,8 @@
 
         <div class="panel-mensaje">
             <div class="mensaje-icono">⚔️</div>
-
-            <h3 v-if="partidaTerminada">
-                🏆 ¡Has ganado la partida!
+            <h3 v-if="partidaTerminada" :class="{ derrota: !heGanado }">
+                {{ heGanado ? '🏆 ¡Has ganado la partida!' : '😢 ¡Has perdido la partida!' }}
             </h3>
 
             <h3 v-else>
@@ -591,6 +669,9 @@
 .casilla.fallo {
     background: #64748b;
     border-color: #94a3b8;
+}
+.derrota {
+    color: #ef4444 !important;
 }
 /* MÓVILES */
 @media (max-width: 600px) {

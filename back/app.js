@@ -22,10 +22,6 @@ let partidasJuegos = new Map();
 // Gestión de partidas de los juegos
 
 io.on('connection', (socket) => {
-    socket.onAny((evento, ...datos) => {
-        console.log('Evento recibido:', evento, datos);
-    });
-
     console.log('Cliente conectado:', socket.id);
 
     socket.on('juego:crear', (data) => {
@@ -46,7 +42,6 @@ io.on('connection', (socket) => {
             id: idPartida,
             tipo: tipoJuego
         });
-        console.log('Partida creada:', idPartida, 'Tipo:', tipoJuego);
     })
     socket.on('juego:invitar', (data) => {
         if (!usuaris.has(socket.id)) {
@@ -83,16 +78,10 @@ io.on('connection', (socket) => {
             idJugador: socket.id,
             nom: jugador.nom
         });
-        console.log('Invitación enviada a:', jugadorInvitado.nom);
-        console.log('Invitacion recibida:', data)
     })
 
     // Aceptar una invitación
     socket.on('juego:aceptar', (data) => {
-
-        console.log('Petición para aceptar partida:', data);
-        console.log('ID del socket que acepta:', socket.id);
-console.log('Partida encontrada:', partidasJuegos.has(data.idPartida));
         if (!usuaris.has(socket.id)) {
             return;
         }
@@ -123,7 +112,146 @@ console.log('Partida encontrada:', partidasJuegos.has(data.idPartida));
             idPartida: partida.id,
             tipo: partida.tipo
         });
-        console.log('Aceptación recibida:', data);  
+    });
+
+    // Recibir los barcos de un jugador
+    socket.on('juego:barcos', (data) => {
+
+        let partida = partidasJuegos.get(data.idPartida);
+
+        if (!partida) {
+            return;
+        }
+
+        if (!partida.jugadores.includes(socket.id)) {
+            return;
+        }
+
+        // Guardar los barcos del jugador
+        if (!partida.barcos) {
+            partida.barcos = {};
+        }
+
+        partida.barcos[socket.id] = data.barcos;
+
+        // Comprobar si los dos jugadores están preparados
+        if (Object.keys(partida.barcos).length === 2) {
+
+            // El primer jugador empieza
+            partida.turno = partida.jugadores[0];
+
+            io.to(partida.jugadores[0]).emit('juego:preparado', {
+                miTurno: true
+            });
+
+            io.to(partida.jugadores[1]).emit('juego:preparado', {
+                miTurno: false
+            });
+        }
+    });
+
+    // Recibir un disparo de un jugador
+    socket.on('juego:disparar', (data) => {
+        let partida = partidasJuegos.get(data.idPartida);
+
+        if (!partida) return;
+        if (partida.terminada) return;
+        // Comprobar que sea el turno del jugador
+        if (partida.turno !== socket.id) return;
+
+        // Buscar al rival
+        let rival = partida.jugadores.find(id => id !== socket.id);
+
+        // Guardar los disparos realizados
+        if (!partida.disparos) {
+            partida.disparos = {};
+        }
+
+        if (!partida.disparos[socket.id]) {
+            partida.disparos[socket.id] = [];
+        }
+
+        // Evitar disparar dos veces a la misma casilla
+        if (partida.disparos[socket.id].includes(data.casilla)) return;
+
+        partida.disparos[socket.id].push(data.casilla);
+
+        // Comprobar si hemos acertado
+        let barcosRival = partida.barcos[rival];
+
+        let acertado = barcosRival.some(barco =>
+            barco.includes(data.casilla)
+        );
+
+        // Comprobar si algún barco ha sido hundido
+        if (!partida.barcosHundidos) {
+            partida.barcosHundidos = {};
+        }
+
+        if (!partida.barcosHundidos[socket.id]) {
+            partida.barcosHundidos[socket.id] = [];
+        }
+
+        let indiceHundido = barcosRival.findIndex((barco, indice) => {
+            return barco.every(casilla =>
+                partida.disparos[socket.id].includes(casilla)
+            ) && !partida.barcosHundidos[socket.id].includes(indice);
+        });
+
+        // Si hemos hundido un barco
+        if (indiceHundido !== -1) {
+            let barcoHundido = barcosRival[indiceHundido];
+
+            partida.barcosHundidos[socket.id].push(indiceHundido);
+
+            socket.emit('juego:barco-hundido', {
+                casillas: barcoHundido,
+                idJugador: socket.id
+            });
+
+            io.to(rival).emit('juego:barco-hundido', {
+                casillas: barcoHundido,
+                idJugador: socket.id
+            });
+
+            // Comprobar si el jugador ha hundido los tres barcos
+            if (partida.barcosHundidos[socket.id].length === 3) {
+
+                socket.emit('juego:finalizada', {
+                    ganador: socket.id
+                });
+
+                io.to(rival).emit('juego:finalizada', {
+                    ganador: socket.id
+                });
+
+                partida.terminada = true;
+            }
+        }
+
+
+        // Enviar el resultado al jugador que ha disparado
+        socket.emit('juego:resultado-disparo', {
+            casilla: data.casilla,
+            acertado: acertado
+        });
+
+        // Avisar al rival de que ha recibido un disparo
+        io.to(rival).emit('juego:recibir-disparo', {
+            casilla: data.casilla,
+            acertado: acertado
+        });
+
+        // Cambiar el turno
+        partida.turno = rival;
+
+        io.to(socket.id).emit('juego:turno', {
+            miTurno: false
+        });
+
+        io.to(rival).emit('juego:turno', {
+            miTurno: true
+        });
 
     });
 
@@ -190,8 +318,6 @@ console.log('Partida encontrada:', partidasJuegos.has(data.idPartida));
             correcte: true,
             missatge: 'Nombre aceptado'
         });
-
-        console.log('Usuario registrado:', nom, color);
     });
 
     // Enviar la lista de jugadores conectados
@@ -230,14 +356,11 @@ console.log('Partida encontrada:', partidasJuegos.has(data.idPartida));
                 id: socket.id,
                 estado: nuevoEstado
             });
-            console.log(usuario.nom, 'ahora está:', nuevoEstado);
         }
     });
 
 
     socket.on('jugador:mover', (data) => {
-
-        console.log('Movimiento recibido:', data);
 
         let usuario = usuaris.get(socket.id);
 

@@ -138,6 +138,7 @@ onUnmounted(() => {
     />
     <BatallaNaval 
         v-else-if="mostrarBatalla"
+        :id-partida="idPartida"
         @volver="mostrarBatalla = false"
     />
     <!-- PANTALLA 2: MAPA -->
