@@ -7,10 +7,15 @@ import { socket } from './services/socket.js';
 import { useUserStore } from './stores/user';
 import { useRoomStore } from './stores/room';
 import './assets/theme.css';
+import ChatPanel from './components/ChatPanel.vue';
+import { useChatStore } from './stores/chat';
+
 
 // Stores de Pinia
 const user = useUserStore(); // mi nombre y color
 const room = useRoomStore(); // jugadores y zonas
+const chat = useChatStore(); // mensajes chat
+
 
 // Control de pantallas (true = login, false = mapa)
 const mostrarMenu = ref(true);
@@ -34,6 +39,11 @@ function canviZona(zona) {
     room.setZonaActual(zona);    
     room.canviarZonaJugador(socket.id, zona ? zona.nom : null);
     socket.emit('jugador:zona', { zona: zona ? zona.nom : null });
+}
+
+// Enviar un mensaje de chat al servidor
+function enviarMissatge(text) {
+    socket.emit('chat:enviar', { text });
 }
 
 // Al arrancar: conectar y dejar escuchando los eventos
@@ -77,6 +87,11 @@ onMounted(() => {
     socket.on('jugador:zona', (data) => {
         room.canviarZonaJugador(data.id, data.zona);
     });
+
+    // Llega un mensaje de chat (también los tuyos)
+    socket.on('chat:mensaje', (missatge) => {
+        chat.afegirMissatge(missatge);
+    });
 });
 
 // Se ejecuta al pulsar el botón del login
@@ -105,6 +120,7 @@ onUnmounted(() => {
     socket.off('usuario:entrar');
     socket.off('usuario:salir');
     socket.off('jugador:zona');
+    socket.off('chat:mensaje');
 });
 </script>
 
@@ -220,6 +236,9 @@ onUnmounted(() => {
                         </li>
                     </ul>
                 </div>
+
+                <!-- CHAT GENERAL -->
+                <ChatPanel :meu-id="socket.id" @enviar="enviarMissatge" />
 
                 <!-- CONTROLES -->
                 <p class="controles">
