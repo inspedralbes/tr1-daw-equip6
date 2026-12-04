@@ -530,7 +530,11 @@ onBeforeUnmount(() => {
   <main class="lab">
     <section class="content" aria-labelledby="page-title">
       <header class="page-header">
-        <h1 id="page-title">Videollamada</h1>
+        <div class="heading-copy">
+          <p class="eyebrow">Pixel Plaza · Comunicación</p>
+          <h1 id="page-title">Videollamada</h1>
+          <p class="subtitle">Conecta directamente con otro jugador.</p>
+        </div>
         <button
           v-if="props.reuseSession"
           class="back-button"
@@ -541,7 +545,7 @@ onBeforeUnmount(() => {
           Volver al lobby
         </button>
       </header>
-      <p class="connection-status" aria-live="polite">
+      <p class="connection-status" :class="{ connected: socketConnected }" aria-live="polite">
         {{ socketConnected ? 'Conectado al servidor' : 'Conectando al servidor…' }}
       </p>
 
@@ -588,37 +592,43 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="controls">
-          <button
-            class="control-button icon-button"
-            :class="{ inactive: !microphoneEnabled }"
-            type="button"
-            :disabled="busy"
-            :aria-pressed="microphoneEnabled"
-            :aria-label="microphoneEnabled ? 'Silenciar micrófono' : 'Activar micrófono'"
-            :title="microphoneEnabled ? 'Silenciar micrófono' : 'Activar micrófono'"
-            @click="toggleTrack('audio')"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-3.07A7 7 0 0 0 19 11h-2Z" />
-              <path v-if="!microphoneEnabled" d="m4 4 16 16" class="icon-slash" />
-            </svg>
-          </button>
-          <button
-            class="control-button icon-button"
-            :class="{ inactive: !cameraEnabled }"
-            type="button"
-            :disabled="busy"
-            :aria-pressed="cameraEnabled"
-            :aria-label="cameraEnabled ? 'Apagar cámara' : 'Activar cámara'"
-            :title="cameraEnabled ? 'Apagar cámara' : 'Activar cámara'"
-            @click="toggleTrack('video')"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="3" y="6" width="12" height="12" rx="2" />
-              <path d="m15 10 6-3v10l-6-3Z" />
-              <path v-if="!cameraEnabled" d="m4 4 16 16" class="icon-slash" />
-            </svg>
-          </button>
+          <div class="control-group">
+            <button
+              class="control-button icon-button"
+              :class="{ inactive: !microphoneEnabled }"
+              type="button"
+              :disabled="busy"
+              :aria-pressed="microphoneEnabled"
+              :aria-label="microphoneEnabled ? 'Silenciar micrófono' : 'Activar micrófono'"
+              :title="microphoneEnabled ? 'Silenciar micrófono' : 'Activar micrófono'"
+              @click="toggleTrack('audio')"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-3.07A7 7 0 0 0 19 11h-2Z" />
+                <path v-if="!microphoneEnabled" d="m4 4 16 16" class="icon-slash" />
+              </svg>
+            </button>
+            <span>Micrófono</span>
+          </div>
+          <div class="control-group">
+            <button
+              class="control-button icon-button"
+              :class="{ inactive: !cameraEnabled }"
+              type="button"
+              :disabled="busy"
+              :aria-pressed="cameraEnabled"
+              :aria-label="cameraEnabled ? 'Apagar cámara' : 'Activar cámara'"
+              :title="cameraEnabled ? 'Apagar cámara' : 'Activar cámara'"
+              @click="toggleTrack('video')"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="6" width="12" height="12" rx="2" />
+                <path d="m15 10 6-3v10l-6-3Z" />
+                <path v-if="!cameraEnabled" d="m4 4 16 16" class="icon-slash" />
+              </svg>
+            </button>
+            <span>Cámara</span>
+          </div>
         </div>
 
         <!-- Selector de destinatario, invitaciones entrantes e inicio/final de llamada. -->
@@ -677,51 +687,77 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Base de la pantalla y formulario de acceso al lobby. */
-.lab { min-height: 100vh; padding: 40px 20px; color: #222; background: #f3f4f6; }
-.content { width: min(100%, 680px); margin: 0 auto; }
-.page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-h1 { margin: 0 0 8px; font-size: 28px; }
-.back-button { padding: 8px 12px; border: 1px solid #bbb; border-radius: 4px; background: #fff; cursor: pointer; }
-.connection-status { margin: 0; color: #555; font-size: 13px; }
-.login-form { display: grid; max-width: 360px; gap: 8px; margin-top: 20px; }
-.login-form input, .login-form button { min-height: 40px; padding: 8px 12px; font: inherit; }
-.login-form input { border: 1px solid #bbb; border-radius: 4px; }
-.login-form button { border: 1px solid #333; border-radius: 4px; color: #fff; background: #333; cursor: pointer; }
-.login-form button:disabled { opacity: .5; cursor: not-allowed; }
-.preview-card { margin-top: 22px; }
-/* Distribucion de vistas local y remota. */
-.video-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.video-frame { position: relative; display: grid; min-height: 200px; overflow: hidden; place-items: center; background: #161616; aspect-ratio: 16 / 9; }
+/* Sala oscura y centrada que también funciona en la entrada independiente. */
+.lab {
+  --call-surface: rgba(12, 16, 36, 0.82);
+  --call-border: rgba(0, 229, 255, 0.2);
+  min-height: 100vh;
+  padding: clamp(24px, 5vw, 56px) 20px;
+  color: #e6f1ff;
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(139, 92, 246, 0.2), transparent 42%),
+    radial-gradient(ellipse at 88% 90%, rgba(0, 229, 255, 0.12), transparent 42%),
+    #05060f;
+  font-family: 'Rajdhani', system-ui, sans-serif;
+}
+.content { width: min(100%, 1040px); margin: 0 auto; }
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-bottom: 24px; border-bottom: 1px solid rgba(138, 160, 192, 0.16); }
+.eyebrow { margin: 0 0 5px; color: #00e5ff; font-size: 12px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; }
+h1 { margin: 0; color: #e6f1ff; font-family: 'Orbitron', system-ui, sans-serif; font-size: clamp(24px, 4vw, 34px); letter-spacing: 0.06em; text-transform: uppercase; }
+.subtitle { margin: 7px 0 0; color: #8aa0c0; font-size: 16px; }
+.back-button { flex: none; padding: 10px 15px; border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 9px; color: #dceaff; background: rgba(12, 16, 36, 0.75); cursor: pointer; transition: border-color 160ms ease, background 160ms ease; }
+.back-button:hover:not(:disabled) { border-color: #00e5ff; background: rgba(0, 229, 255, 0.1); }
+.back-button:disabled { opacity: 0.45; cursor: not-allowed; }
+.connection-status { display: inline-flex; align-items: center; gap: 8px; margin: 18px 0 0; padding: 6px 11px; border: 1px solid rgba(138, 160, 192, 0.18); border-radius: 999px; color: #a9bad1; background: rgba(12, 16, 36, 0.55); font-size: 13px; }
+.connection-status::before { width: 7px; height: 7px; border-radius: 50%; background: #f5ad42; box-shadow: 0 0 10px currentColor; content: ''; }
+.connection-status.connected { color: #93e8c1; }
+.connection-status.connected::before { background: #37d995; }
+.error-message { margin: 14px 0 0; padding: 11px 14px; border: 1px solid rgba(255, 96, 116, 0.35); border-radius: 10px; color: #ffc0c8; background: rgba(111, 21, 43, 0.27); font-size: 14px; }
+.login-form { display: grid; max-width: 420px; gap: 10px; margin-top: 28px; padding: 22px; border: 1px solid var(--call-border); border-radius: 14px; background: var(--call-surface); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.24); }
+.login-form label { color: #c9d8ec; font-size: 14px; }
+.login-form input, .login-form button { min-height: 44px; padding: 10px 13px; border-radius: 8px; font: inherit; }
+.login-form input { border: 1px solid rgba(138, 160, 192, 0.3); color: #e6f1ff; background: rgba(5, 6, 15, 0.65); }
+.login-form input:focus { border-color: #00e5ff; outline: 2px solid rgba(0, 229, 255, 0.18); }
+.login-form button { border: 0; color: #05060f; background: #00e5ff; font-weight: 700; cursor: pointer; }
+.login-form button:disabled { opacity: 0.45; cursor: not-allowed; }
+.preview-card { display: grid; gap: 18px; margin-top: 22px; padding: clamp(14px, 3vw, 24px); border: 1px solid var(--call-border); border-radius: 18px; background: var(--call-surface); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.3), 0 0 36px rgba(0, 229, 255, 0.05); backdrop-filter: blur(14px); }
+.video-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.video-frame { position: relative; display: grid; min-height: 250px; overflow: hidden; place-items: center; border: 1px solid rgba(138, 160, 192, 0.2); border-radius: 13px; background: radial-gradient(circle at center, #151b35, #080a15 70%); aspect-ratio: 16 / 9; }
+.video-frame::after { position: absolute; inset: 0; border: 1px solid rgba(0, 229, 255, 0.06); border-radius: inherit; content: ''; pointer-events: none; }
 video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-.empty-state { color: #fff; font-size: 14px; }
-.video-label { position: absolute; bottom: 8px; left: 8px; padding: 4px 7px; color: #fff; background: #333; font-size: 12px; }
-.camera-off { position: absolute; right: 10px; bottom: 10px; padding: 6px 9px; color: #fff; background: #333; font-size: 12px; }
-.error-message { margin: 10px 0 0; color: #b42318; font-size: 14px; }
-.controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-/* Controles de medios y acciones de llamada. */
-.controls button, .call-controls button { min-height: 40px; padding: 8px 12px; border: 1px solid #bbb; border-radius: 4px; background: #fff; cursor: pointer; }
-.controls button:disabled, .call-controls button:disabled { opacity: .5; cursor: not-allowed; }
-.icon-button { display: grid; width: 44px; height: 44px; padding: 10px !important; place-items: center; border-radius: 50% !important; }
+.empty-state { display: grid; gap: 11px; place-items: center; color: #8aa0c0; font-size: 14px; }
+.empty-state::before { width: 58px; height: 58px; border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 50%; background: radial-gradient(circle, rgba(0, 229, 255, 0.18), rgba(139, 92, 246, 0.1) 65%, transparent 68%); box-shadow: 0 0 30px rgba(0, 229, 255, 0.12); content: ''; }
+.video-label { position: absolute; z-index: 1; bottom: 12px; left: 12px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 7px; color: #f4f8ff; background: rgba(5, 6, 15, 0.7); font-size: 13px; backdrop-filter: blur(8px); }
+.camera-off { position: absolute; z-index: 1; right: 12px; bottom: 12px; padding: 5px 9px; border-radius: 7px; color: #d9e3f2; background: rgba(5, 6, 15, 0.75); font-size: 12px; }
+.controls { display: flex; justify-content: center; gap: 20px; }
+.control-group { display: grid; justify-items: center; gap: 6px; color: #a7b8d0; font-size: 12px; }
+.controls button, .call-controls button { min-height: 42px; padding: 8px 12px; border: 1px solid rgba(138, 160, 192, 0.25); border-radius: 9px; color: #dceaff; background: rgba(5, 6, 15, 0.55); cursor: pointer; transition: transform 160ms ease, border-color 160ms ease, background 160ms ease; }
+.controls button:hover:not(:disabled), .call-controls button:hover:not(:disabled) { transform: translateY(-1px); border-color: rgba(0, 229, 255, 0.5); background: rgba(0, 229, 255, 0.08); }
+.controls button:disabled, .call-controls button:disabled { opacity: 0.45; cursor: not-allowed; }
+.icon-button { display: grid; width: 48px; height: 48px; padding: 12px !important; place-items: center; border-radius: 50% !important; }
 .icon-button svg { width: 22px; height: 22px; fill: currentColor; }
 .icon-button .icon-slash { fill: none; stroke: currentColor; stroke-width: 2; }
-.control-button.inactive { color: #555; background: #e5e7eb; }
-.call-controls .call-button { border-color: #18864b !important; color: #fff; background: #18864b !important; }
-.call-controls .end-call-button { border-color: #c62828 !important; color: #fff; background: #c62828 !important; }
-.call-controls .icon-button:focus-visible, .controls .icon-button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
-.call-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #ccc; }
-.call-controls p { width: 100%; margin: 0; color: #555; font-size: 13px; }
-.call-controls label { display: grid; gap: 5px; font-size: 13px; }
-.call-controls select { min-height: 38px; min-width: 180px; padding: 6px; }
-.call-controls .hint { color: #555; }
-.invitation { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.control-button.inactive { color: #f2c8d0; border-color: rgba(255, 96, 116, 0.28); background: rgba(111, 21, 43, 0.2); }
+.call-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 0; padding-top: 18px; border-top: 1px solid rgba(138, 160, 192, 0.16); }
+.call-controls p { flex: 1 0 100%; margin: 0; color: #a7b8d0; font-size: 14px; }
+.call-controls label { display: grid; flex: 1; max-width: 360px; gap: 6px; color: #a7b8d0; font-size: 13px; }
+.call-controls select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid rgba(138, 160, 192, 0.28); border-radius: 8px; color: #e6f1ff; background: #10152a; font: inherit; }
+.call-controls .hint { color: #8aa0c0; }
+.invitation { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; width: 100%; padding: 14px; border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 11px; background: rgba(0, 229, 255, 0.06); }
 .invitation p { flex: 1 0 100%; }
-.call-controls .call-status { width: auto; align-self: center; }
-.call-controls .icon-button:disabled { border-color: #999 !important; color: #fff; background: #999 !important; }
+.call-controls .invitation button:first-of-type { border-color: #00c989; color: #04150f; background: #37d995; font-weight: 700; }
+.call-controls .call-button { border-color: #00c989 !important; color: #04150f; background: #37d995 !important; }
+.call-controls .end-call-button { border-color: #ff6074 !important; color: #fff; background: #c8324a !important; }
+.call-controls .call-status { flex: 0 1 auto; align-self: center; width: auto; padding: 7px 11px; border: 1px solid rgba(139, 92, 246, 0.28); border-radius: 999px; color: #c7b6ff; background: rgba(139, 92, 246, 0.1); font-size: 13px; }
+.call-controls .icon-button:disabled { border-color: rgba(138, 160, 192, 0.2) !important; color: #8aa0c0; background: #252b3d !important; }
+.back-button:focus-visible, .controls button:focus-visible, .call-controls button:focus-visible, .login-form button:focus-visible { outline: 3px solid rgba(0, 229, 255, 0.65); outline-offset: 3px; }
 
 @media (max-width: 560px) {
   .lab { padding: 28px 16px; }
   .video-grid { grid-template-columns: 1fr; }
-  .video-frame { min-height: 190px; }
+  .video-frame { min-height: 210px; }
+  .page-header { align-items: flex-start; }
+  .back-button { padding: 8px 10px; }
+  .call-controls .call-status { flex-basis: 100%; }
 }
 </style>
