@@ -135,9 +135,11 @@ flowchart LR
 
 En el sprint 2, la zona de contacto abrirá un panel para iniciar videollamadas. Socket.IO intercambiará los mensajes necesarios para establecer la conexión. Una vez conectados, WebRTC transmitirá en directo el vídeo de la cámara y el audio del micrófono únicamente entre los jugadores que participen en la llamada y mientras esté activa.
 
-Las videollamadas usan Coturn como relay obligatorio para transmitir el audio y el vídeo entre sus participantes. En producción, Socket.IO intercambia la señalización por el mismo origen HTTPS y Nginx reenvía `/socket.io/` al backend.
+WebRTC intenta establecer la conexión de audio y vídeo directamente entre los navegadores. STUN ayuda a descubrir rutas; si la conexión directa no es posible, Coturn puede retransmitir el tráfico como servidor TURN. Para pruebas locales suele bastar STUN. Socket.IO intercambia la señalización por HTTPS y Nginx reenvía `/socket.io/` al backend.
 
-El backend genera credenciales TURN temporales para servidores compatibles con la autenticación REST de Coturn. Se configuran en `back/.env` mediante `TURN_URLS`, `TURN_SHARED_SECRET` y `TURN_CREDENTIAL_TTL_SECONDS`; el secreto solo permanece en el servidor. No se debe incluir el secreto en el frontend ni en el repositorio.
+El backend genera credenciales TURN temporales compatibles con la autenticación REST de Coturn. Configura `TURN_URLS`, `TURN_SHARED_SECRET` y `TURN_CREDENTIAL_TTL_SECONDS` en `back/.env`. Copia `back/.env.coturn.example` a `back/.env.coturn` y configura allí el mismo `TURN_SHARED_SECRET` y el `TURN_REALM`; `TURN_EXTERNAL_IP` solo hace falta si Coturn está detrás de NAT o anuncia una IP distinta. No incluyas el secreto en el frontend ni en el repositorio.
+
+El servicio Coturn de Docker se inicia en Linux con `docker compose --profile turn up -d`. Usa la red del host y no está pensado para Docker Desktop en Windows. El firewall debe permitir UDP/TCP 3478 y el rango UDP 49160-49200.
 
 ### Protocolo de comunicación
 

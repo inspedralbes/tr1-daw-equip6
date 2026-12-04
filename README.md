@@ -117,4 +117,4 @@ En producción utilizaremos certificados emitidos por Let's Encrypt.
 
 ## Coturn para videollamadas
 
-Las llamadas WebRTC requieren un servidor Coturn configurado en `back/.env` mediante `TURN_URLS`, `TURN_SHARED_SECRET` y `TURN_REALM`. Consulta [la documentación de comunicaciones](./doc/README.md) para los puertos y el perfil Docker.
+En pruebas locales, WebRTC puede usar STUN y no necesita Coturn si la conexión directa funciona. Coturn sirve como relay TURN alternativo cuando la red impide esa conexión. Configura las credenciales del backend en `back/.env` y las del servicio en `back/.env.coturn`, usando el mismo `TURN_SHARED_SECRET` en ambos. Consulta [la documentación de comunicaciones](./doc/README.md) para el perfil Docker, los puertos y los requisitos de red.
