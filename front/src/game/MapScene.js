@@ -219,19 +219,26 @@ export class MapScene extends Phaser.Scene {
 
         this.ultimoEnvio = 0;
 
+                // Guardar los eventos de Socket.IO
         this.handleUsuarioEntrar = (jugador) => this.crearJugador(jugador);
         this.handleJugadorMover = (jugador) => this.actualizarJugador(jugador);
         this.handleUsuarioSalir = (datos) => this.eliminarJugador(datos.id);
+        this.handleJugadorEstado = (datos) => this.actualizarEstado(datos);
+
         this.handleJugadoresActuales = (datos) => {
             datos.jugadores.forEach((jugador) => {
                 this.crearJugador(jugador);
             });
         };
 
+        // Escuchar los eventos
         socket.on('usuario:entrar', this.handleUsuarioEntrar);
         socket.on('jugador:mover', this.handleJugadorMover);
         socket.on('usuario:salir', this.handleUsuarioSalir);
+        socket.on('jugador:estado', this.handleJugadorEstado);
         socket.on('jugadores:actuals', this.handleJugadoresActuales);
+
+        // Limpiar eventos al cerrar la escena
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.limpiarListeners, this);
         this.events.once(Phaser.Scenes.Events.DESTROY, this.limpiarListeners, this);
 
@@ -248,6 +255,7 @@ export class MapScene extends Phaser.Scene {
         socket.off('usuario:entrar', this.handleUsuarioEntrar);
         socket.off('jugador:mover', this.handleJugadorMover);
         socket.off('usuario:salir', this.handleUsuarioSalir);
+        socket.off('jugador:estado', this.handleJugadorEstado);
         socket.off('jugadores:actuals', this.handleJugadoresActuales);
     }
 
@@ -278,11 +286,50 @@ export class MapScene extends Phaser.Scene {
             }
         ).setOrigin(0.5);
 
+        let estadoTexto = this.add.text(
+            jugador.x,
+            jugador.y + 25,
+            '● Disponible',
+            {
+                fontSize: '10px',
+                color: '#22c55e',
+                backgroundColor: '#0f172a88'
+            }
+        ).setOrigin(0.5);
+
         this.jugadores.set(jugador.id, {
-            personaje: personaje,
-            nombre: nombre
+            personaje,
+            nombre,
+            estadoTexto,
+            estado: jugador.estado || 'disponible'
+        });
+
+        this.actualizarEstado({
+            id: jugador.id,
+            estado: jugador.estado || 'disponible'
         });
     }
+
+    actualizarEstado(datos) {
+        let jugador = this.jugadores.get(datos.id);
+        if (!jugador) return;
+
+        jugador.estado = datos.estado;
+
+        if (datos.estado === 'disponible') {
+            jugador.estadoTexto.setText('● Disponible');
+            jugador.estadoTexto.setColor('#22c55e');
+        }
+        if (datos.estado === 'jugando') {
+            jugador.estadoTexto.setText('● Jugando');
+            jugador.estadoTexto.setColor('#f97316');
+        }
+        if (datos.estado === 'videollamada') {
+            jugador.estadoTexto.setText('● En videollamada');
+            jugador.estadoTexto.setColor('#3b82f6');
+        }
+    }
+
 
     actualizarJugador(jugador) {
         let jugadorGuardado = this.jugadores.get(jugador.id);
@@ -301,6 +348,10 @@ export class MapScene extends Phaser.Scene {
             jugador.x,
             jugador.y - 30
         );
+        jugadorGuardado.estadoTexto.setPosition(
+            jugador.x, 
+            jugador.y + 25
+        );
     }   
 
     eliminarJugador(id) {
@@ -309,6 +360,7 @@ export class MapScene extends Phaser.Scene {
         if (jugador) {
             jugador.personaje.destroy();
             jugador.nombre.destroy();
+            jugador.estadoTexto.destroy();
             this.jugadores.delete(id);
         }
     }

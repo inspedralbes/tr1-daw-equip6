@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
+import BatallaNaval from './components/BatallaNaval.vue'
 import SurvivorView from './components/SurvivorView.vue';
 import { socket } from './services/socket.js';
 import { useUserStore } from './stores/user';
@@ -19,12 +20,23 @@ const chat = useChatStore(); // mensajes chat
 
 // Control de pantallas (true = login, false = mapa)
 const mostrarMenu = ref(true);
+const mostrarBatalla = ref(false);
 const mostrarSurvivor = ref(false);
 const mensaje = ref('');
 
 // Nombre y color pendientes de que el servidor los acepte
 let dadesPendents = null;
 
+// Datos del mapa
+const elementsMapa = ref([]);
+
+// Lista de jugadores
+const jugadores = ref([]);
+const idPartida = ref('');
+const jugadorPendiente = ref(null);
+const invitacionRecibida = ref(null);
+
+// Zona donde está George
 // Zona donde estoy (la usa el cuadro verde/gris del panel)
 const zonaActiva = ref(null);
 
@@ -50,20 +62,21 @@ function enviarMissatge(text) {
 onMounted(() => {
     socket.connect();
 
-    // Respuesta del servidor al login
     socket.on('UserResposta', (respuesta) => {
         if (respuesta.correcte) {
             user.setUsuari(dadesPendents);
             mostrarMenu.value = false;
             mensaje.value = '';
-            socket.emit('jugadores:solicitar'); // pedimos quién hay ya
+            socket.emit('jugadores:solicitar');
         } else {
             mensaje.value = respuesta.missatge;
         }
     });
 
-    // Llega la lista de los demás; nos añadimos a nosotros a mano
+    // Lista de jugadores
     socket.on('jugadores:actuals', (data) => {
+        jugadores.value = data.jugadores;
+
         room.setJugadors(data.jugadores);
         room.afegirJugador({
             id: socket.id,
@@ -73,22 +86,48 @@ onMounted(() => {
         });
     });
 
-    // Entra un jugador nuevo
+    // Crear partida e invitar
+    socket.on('juego:creado', (data) => {
+        idPartida.value = data.id;
+
+        socket.emit('juego:invitar', {
+            idPartida: data.id,
+            idJugador: jugadorPendiente.value
+        });
+
+        jugadorPendiente.value = null;
+    });
+
+    // Recibir invitación
+    socket.on('juego:invitacion', (data) => {
+        invitacionRecibida.value = data;
+    });
+
+    // Comenzar partida
+    socket.on('juego:iniciado', (data) => {
+        idPartida.value = data.idPartida;
+        invitacionRecibida.value = null;
+        mostrarBatalla.value = true;
+    });
+
+    // Cuando entra un jugador
     socket.on('usuario:entrar', (jugador) => {
+        socket.emit('jugadores:solicitar');
         room.afegirJugador({ ...jugador, zona: null });
     });
 
-    // Un jugador se desconecta (llega { id })
+    // Cuando sale un jugador
     socket.on('usuario:salir', (data) => {
+        socket.emit('jugadores:solicitar');
         room.eliminarJugador(data.id);
     });
 
-    // Un jugador cambia de zona
+    // Cambios de zona
     socket.on('jugador:zona', (data) => {
         room.canviarZonaJugador(data.id, data.zona);
     });
 
-    // Llega un mensaje de chat (también los tuyos)
+    // Mensajes del chat
     socket.on('chat:mensaje', (missatge) => {
         chat.afegirMissatge(missatge);
     });
@@ -103,6 +142,28 @@ function entrar(dades) {
         nom: dades.nom,
         color: dades.color
     });
+}
+// Invitar a un jugador
+function invitarJugador(idJugador) {
+    jugadorPendiente.value = idJugador;
+
+    socket.emit('juego:crear', {
+        tipo: 'batalla-naval'
+    });
+}
+// Aceptar invitación
+function aceptarInvitacion() {
+    console.log('Aceptando invitación:', invitacionRecibida.value);
+    console.log('Socket conectado:', socket.connected);
+
+    socket.emit('juego:aceptar', {
+        idPartida: invitacionRecibida.value.idPartida
+    });
+}
+
+// Rechazar invitación
+function rechazarInvitacion() {
+    invitacionRecibida.value = null;
 }
 
 function abrirSurvivor() {
@@ -119,6 +180,9 @@ onUnmounted(() => {
     socket.off('jugadores:actuals');
     socket.off('usuario:entrar');
     socket.off('usuario:salir');
+    socket.off('juego:creado');
+    socket.off('juego:invitacion');
+    socket.off('juego:iniciado');
     socket.off('jugador:zona');
     socket.off('chat:mensaje');
 });
@@ -131,6 +195,11 @@ onUnmounted(() => {
         v-if="mostrarMenu"
         @confirmar="entrar"
     />
+    <BatallaNaval 
+        v-else-if="mostrarBatalla"
+        :id-partida="idPartida"
+        @volver="mostrarBatalla = false"
+    />
 
     <SurvivorView
         v-else-if="mostrarSurvivor"
@@ -139,6 +208,16 @@ onUnmounted(() => {
 
     <!-- PANTALLA 2: MAPA -->
     <main v-else class="mapa">
+        <div v-if="invitacionRecibida" class="invitacion">
+            <h3>¡Has recibido una invitación!</h3>
+
+            <p>{{ invitacionRecibida.nom }} te invita a jugar.</p>
+
+            <div class="botones-invitacion">
+                <button @click="aceptarInvitacion">Aceptar</button>
+                <button @click="rechazarInvitacion">Rechazar</button>
+            </div>
+        </div>
 
         <div class="contenido">
 
@@ -149,6 +228,10 @@ onUnmounted(() => {
                     Bienvenido,
                     <span class="nombre">{{ user.nom }}</span>
                 </h2>
+
+                <button @click="mostrarBatalla = true">
+                    ⚓ Probar Batalla Naval
+                </button>
 
                 <PhaserCanvas
                     :nom="user.nom"
@@ -199,6 +282,24 @@ onUnmounted(() => {
                     </p>
                 </div>
 
+                <!-- JUGADORES CONECTADOS -->
+                <h3>Jugadores conectados</h3>
+
+                <ul>
+                    <li v-for="jugador in jugadores" :key="jugador.id">
+                        {{ jugador.nom }}
+
+                        <button @click="invitarJugador(jugador.id)">
+                            Invitar
+                        </button>
+                    </li>
+                </ul>
+
+                <p v-if="jugadores.length === 0">
+                    No hay otros jugadores conectados.
+                </p>
+
+                <!-- OBJETOS DEL MAPA -->
                 <!-- JUGADORES POR ZONA -->
                 <h3 class="titulo-objetos">
                     Jugadors ({{ room.totalJugadors }})
