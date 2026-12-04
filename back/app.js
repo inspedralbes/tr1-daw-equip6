@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const http = require('http');
 const { Server } = require('socket.io');
+const { obtenirOCrearUsuari } = require('./db');
 const { randomUUID } = require('crypto');
 const { createCallSignaling } = require('./callSignaling');
 
@@ -278,7 +279,7 @@ io.on('connection', (socket) => {
         console.log('Sesión nueva o estado no recuperado');
     }
 
-    socket.on('User', (data) => {
+    socket.on('User', async (data) => {
 
         let nom = data.nom.trim();
         let color = data.color;
@@ -292,7 +293,16 @@ io.on('connection', (socket) => {
             return;
         }
 
-        // Comprobar si el nombre ya está ocupado
+        // La tabla admite 40 caracteres y un color tipo #00e5ff
+        if (nom.length > 40 || !/^#[0-9a-fA-F]{6}$/.test(color)) {
+            socket.emit('UserResposta', {
+                correcte: false,
+                missatge: 'Datos no válidos'
+            });
+            return;
+        }
+
+        // Comprobar si el nombre ya está ocupado (conectado ahora mismo)
         let ocupat = false;
 
         for (let usuari of usuaris.values()) {
@@ -310,8 +320,22 @@ io.on('connection', (socket) => {
             return;
         }
 
-        // Guardar usuario y color
+        // buscar o crear el usuario en la base de datos
+        let dbId;
+        try {
+            dbId = await obtenirOCrearUsuari(nom, color);
+        } catch (error) {
+            console.error('Error de base de datos:', error);
+            socket.emit('UserResposta', {
+                correcte: false,
+                missatge: 'Error del servidor, inténtalo de nuevo'
+            });
+            return;
+        }
+
+        // Guardar usuario en memoria
         usuaris.set(socket.id, {
+            dbId: dbId,
             nom: nom,
             color: color,
             estado: 'disponible',
@@ -329,13 +353,16 @@ io.on('connection', (socket) => {
             color: color,
             estado: 'disponible',
             x: null,
-            y: null
+            y: null,
+            zona: null
         });
 
         socket.emit('UserResposta', {
             correcte: true,
             missatge: 'Nombre aceptado'
         });
+
+        console.log('Usuario registrado:', nom, color, '(id BD:', dbId + ')');
     });
 
     // Enviar la lista de jugadores conectados
