@@ -33,7 +33,7 @@ services:
     profiles: ["turn"]
     network_mode: host
     env_file:
-      - ./back/.env
+      - ./back/.env.coturn
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
