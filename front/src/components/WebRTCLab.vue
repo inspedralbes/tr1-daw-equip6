@@ -8,6 +8,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['salir']);
 
+const stunUrl = import.meta.env.VITE_STUN_URL || 'stun:stun.l.google.com:19302';
+
 const videoElement = ref(null);
 const remoteVideoElement = ref(null);
 const mediaStream = ref(null);
@@ -75,14 +77,10 @@ function sendSignal(event, data) {
 
 // Crea la conexion P2P, publica las pistas locales y enlaza eventos de medios.
 function makePeerConnection(callId) {
-  if (turnIceServers.length === 0) {
-    throw new Error('El servidor TURN no está configurado; no se puede iniciar la llamada.');
-  }
   queuedLocalCandidates = [];
   localCandidatesReady = false;
   const connection = new RTCPeerConnection({
-    iceServers: turnIceServers,
-    iceTransportPolicy: 'relay'
+    iceServers: [{ urls: stunUrl }, ...turnIceServers]
   });
   mediaStream.value.getTracks().forEach((track) => {
     connection.addTrack(track, mediaStream.value);
@@ -536,7 +534,7 @@ onBeforeUnmount(() => {
         <div class="heading-copy">
           <p class="eyebrow">Pixel Plaza · Comunicación</p>
           <h1 id="page-title">Videollamada</h1>
-          <p class="subtitle">Conecta directamente con otro jugador.</p>
+          <p class="subtitle">TURN se usará si falla la conexión directa.</p>
         </div>
         <button
           v-if="props.reuseSession"
