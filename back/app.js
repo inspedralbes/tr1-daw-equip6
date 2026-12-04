@@ -5,10 +5,15 @@ const { Server } = require('socket.io');
 const { createCallSignaling } = require('./callSignaling');
 
 const server = http.createServer();
+const allowedOrigins = [
+    'http://localhost:5173',
+    'https://localhost:8443',
+    'https://spacebar.daw.inspedralbes.cat:8443'
+];
 
 const io = new Server(server, {
     cors: {
-        origin: 'http://localhost:5173',
+        origin: allowedOrigins,
         methods: ['GET', 'POST']
     },
     connectionStateRecovery: {

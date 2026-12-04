@@ -114,3 +114,7 @@ front/certs/
 ```
 
 En producción utilizaremos certificados emitidos por Let's Encrypt.
+
+## Coturn para videollamadas
+
+Las llamadas WebRTC requieren un servidor Coturn configurado en `back/.env` mediante `TURN_URLS`, `TURN_SHARED_SECRET` y `TURN_REALM`. Consulta [la documentación de comunicaciones](./doc/README.md) para los puertos y el perfil Docker.

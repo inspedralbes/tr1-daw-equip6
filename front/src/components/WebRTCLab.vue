@@ -53,7 +53,6 @@ let pendingCandidates = [];
 let queuedLocalCandidates = [];
 let localCandidatesReady = false;
 let turnIceServers = [];
-const stunUrl = import.meta.env.VITE_STUN_URL || 'stun:stun.l.google.com:19302';
 
 function addPlayer(player) {
   if (!player?.id || player.id === socket.id) return;
@@ -76,10 +75,14 @@ function sendSignal(event, data) {
 
 // Crea la conexion P2P, publica las pistas locales y enlaza eventos de medios.
 function makePeerConnection(callId) {
+  if (turnIceServers.length === 0) {
+    throw new Error('El servidor TURN no está configurado; no se puede iniciar la llamada.');
+  }
   queuedLocalCandidates = [];
   localCandidatesReady = false;
   const connection = new RTCPeerConnection({
-    iceServers: [{ urls: stunUrl }, ...turnIceServers]
+    iceServers: turnIceServers,
+    iceTransportPolicy: 'relay'
   });
   mediaStream.value.getTracks().forEach((track) => {
     connection.addTrack(track, mediaStream.value);
