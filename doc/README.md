@@ -92,7 +92,13 @@ En el lado derecho se muestra la tabla de clasificación con las puntuaciones de
 
 ### Boceto del mapa de Phaser
 
-[Insertad el boceto del mapa y explicad qué puede hacer el usuario en cada zona.]
+El mapa tiene dos habitaciones y un pasillo. El pasillo, aparte de ser una zona de paso hacia las habitaciones, también contiene el spawn.
+
+La habitación de abajo es la zona de juegos. Entrando en cualquiera de los cuadrados se accede al juego correspondiente.
+
+En la habitación de arriba tenemos la sala de reuniones, donde se pueden realizar videollamadas, y el apartado de clasificaciones, donde se pueden consultar las puntuaciones de los usuarios en los diferentes juegos.
+
+<img width="567" height="395" alt="image" src="https://github.com/user-attachments/assets/bcf92756-5c17-4684-8b3c-db56142c0703" />
 
 ## 3. Arquitectura
 
