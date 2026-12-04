@@ -219,27 +219,28 @@ export class MapScene extends Phaser.Scene {
 
         this.ultimoEnvio = 0;
 
-        socket.on('usuario:entrar', (jugador) => {
-            this.crearJugador(jugador);
-        });
+                // Guardar los eventos de Socket.IO
+        this.handleUsuarioEntrar = (jugador) => this.crearJugador(jugador);
+        this.handleJugadorMover = (jugador) => this.actualizarJugador(jugador);
+        this.handleUsuarioSalir = (datos) => this.eliminarJugador(datos.id);
+        this.handleJugadorEstado = (datos) => this.actualizarEstado(datos);
 
-        socket.on('jugador:mover', (jugador) => {
-            this.actualizarJugador(jugador);
-        });
-
-        socket.on('usuario:salir', (datos) => {
-            this.eliminarJugador(datos.id);
-        });
-
-        socket.on('jugador:estado', (datos) => {
-            this.actualizarEstado(datos);
-        });
-
-        socket.on('jugadores:actuals', (datos) => {
+        this.handleJugadoresActuales = (datos) => {
             datos.jugadores.forEach((jugador) => {
                 this.crearJugador(jugador);
             });
-        });
+        };
+
+        // Escuchar los eventos
+        socket.on('usuario:entrar', this.handleUsuarioEntrar);
+        socket.on('jugador:mover', this.handleJugadorMover);
+        socket.on('usuario:salir', this.handleUsuarioSalir);
+        socket.on('jugador:estado', this.handleJugadorEstado);
+        socket.on('jugadores:actuals', this.handleJugadoresActuales);
+
+        // Limpiar eventos al cerrar la escena
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.limpiarListeners, this);
+        this.events.once(Phaser.Scenes.Events.DESTROY, this.limpiarListeners, this);
 
         socket.emit('jugadores:solicitar');
 
@@ -248,6 +249,14 @@ export class MapScene extends Phaser.Scene {
             'mapa-carregat',
             elementsDetectats
         );
+    }
+
+    limpiarListeners() {
+        socket.off('usuario:entrar', this.handleUsuarioEntrar);
+        socket.off('jugador:mover', this.handleJugadorMover);
+        socket.off('usuario:salir', this.handleUsuarioSalir);
+        socket.off('jugador:estado', this.handleJugadorEstado);
+        socket.off('jugadores:actuals', this.handleJugadoresActuales);
     }
 
     crearJugador(jugador) {

@@ -3,18 +3,28 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
 import BatallaNaval from './components/BatallaNaval.vue'
+import SurvivorView from './components/SurvivorView.vue';
 import { socket } from './services/socket.js';
 import { useUserStore } from './stores/user';
+import { useRoomStore } from './stores/room';
 import './assets/theme.css';
+import ChatPanel from './components/ChatPanel.vue';
+import { useChatStore } from './stores/chat';
 
-const user = useUserStore();
 
-// Control de pantallas
+// Stores de Pinia
+const user = useUserStore(); // mi nombre y color
+const room = useRoomStore(); // jugadores y zonas
+const chat = useChatStore(); // mensajes chat
+
+
+// Control de pantallas (true = login, false = mapa)
 const mostrarMenu = ref(true);
 const mostrarBatalla = ref(false);
+const mostrarSurvivor = ref(false);
 const mensaje = ref('');
 
-// Datos del usuario pendientes de que el servidor los acepte
+// Nombre y color pendientes de que el servidor los acepte
 let dadesPendents = null;
 
 // Datos del mapa
@@ -27,29 +37,56 @@ const jugadorPendiente = ref(null);
 const invitacionRecibida = ref(null);
 
 // Zona donde está George
+// Zona donde estoy (la usa el cuadro verde/gris del panel)
 const zonaActiva = ref(null);
 
-// Conectar al servidor
+// Phaser avisa de que el mapa ha cargado: guardamos las zonas en el store
+function mapaCarregat(elements) {
+    room.setZones(elements);
+}
+
+// Phaser avisa de que he cambiado de zona
+function canviZona(zona) {
+    zonaActiva.value = zona;
+    room.setZonaActual(zona);    
+    room.canviarZonaJugador(socket.id, zona ? zona.nom : null);
+    socket.emit('jugador:zona', { zona: zona ? zona.nom : null });
+}
+
+// Enviar un mensaje de chat al servidor
+function enviarMissatge(text) {
+    socket.emit('chat:enviar', { text });
+}
+
+// Al arrancar: conectar y dejar escuchando los eventos
 onMounted(() => {
     socket.connect();
 
     socket.on('UserResposta', (respuesta) => {
         if (respuesta.correcte) {
-            user.setUsuari(dadesPendents); // se guarda en Pinia solo si el servidor acepta
+            user.setUsuari(dadesPendents);
             mostrarMenu.value = false;
-            socket.emit('jugadores:solicitar');
             mensaje.value = '';
+            socket.emit('jugadores:solicitar');
         } else {
             mensaje.value = respuesta.missatge;
         }
     });
 
-    // Recibir la lista de jugadores
+    // Lista de jugadores
     socket.on('jugadores:actuals', (data) => {
         jugadores.value = data.jugadores;
+
+        room.setJugadors(data.jugadores);
+        room.afegirJugador({
+            id: socket.id,
+            nom: user.nom,
+            color: user.color,
+            zona: room.zonaActual
+        });
     });
 
-    // Cuando se crea la partida, enviar la invitación
+    // Crear partida e invitar
     socket.on('juego:creado', (data) => {
         idPartida.value = data.id;
 
@@ -61,34 +98,44 @@ onMounted(() => {
         jugadorPendiente.value = null;
     });
 
-    // Recibir invitaciones de otros jugadores
+    // Recibir invitación
     socket.on('juego:invitacion', (data) => {
         invitacionRecibida.value = data;
     });
 
-    // Cuando comienza la partida
+    // Comenzar partida
     socket.on('juego:iniciado', (data) => {
-        console.log('Partida iniciada:', data);
-
         idPartida.value = data.idPartida;
         invitacionRecibida.value = null;
         mostrarBatalla.value = true;
     });
- 
 
-    // Actualizar lista cuando alguien entra o sale
-    socket.on('usuario:entrar', () => {
+    // Cuando entra un jugador
+    socket.on('usuario:entrar', (jugador) => {
         socket.emit('jugadores:solicitar');
+        room.afegirJugador({ ...jugador, zona: null });
     });
 
-    socket.on('usuario:salir', () => {
+    // Cuando sale un jugador
+    socket.on('usuario:salir', (data) => {
         socket.emit('jugadores:solicitar');
+        room.eliminarJugador(data.id);
+    });
+
+    // Cambios de zona
+    socket.on('jugador:zona', (data) => {
+        room.canviarZonaJugador(data.id, data.zona);
+    });
+
+    // Mensajes del chat
+    socket.on('chat:mensaje', (missatge) => {
+        chat.afegirMissatge(missatge);
     });
 });
 
-// Enviar usuario al servidor
+// Se ejecuta al pulsar el botón del login
 function entrar(dades) {
-    dadesPendents = dades;
+    dadesPendents = dades; // guardamos los datos mientras esperamos al servidor
     mensaje.value = '';
 
     socket.emit('User', {
@@ -119,6 +166,14 @@ function rechazarInvitacion() {
     invitacionRecibida.value = null;
 }
 
+function abrirSurvivor() {
+    mostrarSurvivor.value = true;
+}
+
+function salirSurvivor() {
+    mostrarSurvivor.value = false;
+}
+
 // Limpiar listener
 onUnmounted(() => {
     socket.off('UserResposta');
@@ -126,6 +181,10 @@ onUnmounted(() => {
     socket.off('usuario:entrar');
     socket.off('usuario:salir');
     socket.off('juego:creado');
+    socket.off('juego:invitacion');
+    socket.off('juego:iniciado');
+    socket.off('jugador:zona');
+    socket.off('chat:mensaje');
 });
 </script>
 
@@ -141,6 +200,12 @@ onUnmounted(() => {
         :id-partida="idPartida"
         @volver="mostrarBatalla = false"
     />
+
+    <SurvivorView
+        v-else-if="mostrarSurvivor"
+        @salir="salirSurvivor"
+    />
+
     <!-- PANTALLA 2: MAPA -->
     <main v-else class="mapa">
         <div v-if="invitacionRecibida" class="invitacion">
@@ -171,8 +236,8 @@ onUnmounted(() => {
                 <PhaserCanvas
                     :nom="user.nom"
                     :color="user.color"
-                    @mapa-carregat="elementsMapa = $event"
-                    @canvi-zona="zonaActiva = $event"
+                    @mapa-carregat="mapaCarregat"
+                    @canvi-zona="canviZona"
                 />
 
             </section>
@@ -180,15 +245,22 @@ onUnmounted(() => {
             <!-- Panel de información -->
             <aside class="panel">
 
+                <button
+                    class="boton-survivor"
+                    type="button"
+                    @click="abrirSurvivor"
+                >
+                    Jugar Survivor
+                </button>
+
                 <!-- ESTADO DE PROXIMIDAD -->
                 <h3>Estat de Proximitat</h3>
 
-                <!-- George está dentro de una sala -->
+                <!-- Estoy dentro de una zona -->
                 <div
                     v-if="zonaActiva"
                     class="zona-activa"
                 >
-
                     <strong>
                         Dins de: {{ zonaActiva.nom }}
                     </strong>
@@ -196,21 +268,18 @@ onUnmounted(() => {
                     <p>
                         Àudio de sala actiu (llest per Fase 4)
                     </p>
-
                 </div>
 
-                <!-- George está en el pasillo -->
+                <!-- Estoy en el pasillo -->
                 <div
                     v-else
                     class="zona-comuna"
                 >
-
                     <strong>Passadís / Zona comuna</strong>
 
                     <p>
                         Sense conversa activa
                     </p>
-
                 </div>
 
                 <!-- JUGADORES CONECTADOS -->
@@ -231,48 +300,55 @@ onUnmounted(() => {
                 </p>
 
                 <!-- OBJETOS DEL MAPA -->
+                <!-- JUGADORES POR ZONA -->
                 <h3 class="titulo-objetos">
-                    Objetos del Mapa (Tiled)
+                    Jugadors ({{ room.totalJugadors }})
                 </h3>
 
-                <p
-                    v-if="elementsMapa.length === 0"
-                    class="cargando"
+                <!-- Una caja por cada zona del mapa -->
+                <div
+                    v-for="z in room.zonesAmbOcupacio"
+                    :key="z.nom"
+                    class="zona-item"
                 >
-                    Cargando objetos...
-                </p>
+                    <strong>{{ z.nom }}</strong>
 
-                <ul>
+                    <!-- Contador: "3/8" si hay aforo, "3" si no; rojo si está llena -->
+                    <span :class="{ plena: z.plena }">
+                        {{ z.ocupants.length }}<template v-if="z.aforament">/{{ z.aforament }}</template>
+                    </span>
 
-                    <li
-                        v-for="(el, i) in elementsMapa"
-                        :key="i"
-                    >
+                    <!-- Nombres de quien está dentro -->
+                    <ul>
+                        <li v-for="j in z.ocupants" :key="j.id">
+                            {{ j.nom }}
+                        </li>
+                    </ul>
+                </div>
 
-                        <strong>[{{ el.tipus }}]</strong>
-                        {{ el.nom }}
+                <!-- Jugadores que no están en ninguna zona -->
+                <div class="zona-item">
+                    <strong>Passadís</strong>
+                    <span>{{ room.jugadorsAlPassadis.length }}</span>
 
-                        <span
-                            v-if="el.tipus === 'Zona' && el.aforament !== undefined"
-                        >
-                            (Máx. {{ el.aforament }} pers.)
-                        </span>
+                    <ul>
+                        <li v-for="j in room.jugadorsAlPassadis" :key="j.id">
+                            {{ j.nom }}
+                        </li>
+                    </ul>
+                </div>
 
-                    </li>
-
-                </ul>
+                <!-- CHAT GENERAL -->
+                <ChatPanel :meu-id="socket.id" @enviar="enviarMissatge" />
 
                 <!-- CONTROLES -->
                 <p class="controles">
-                    Controls: WASD o Fletxes per moure en George.
+                    Controls: WASD o Fletxes per moure's.
                 </p>
 
             </aside>
-
         </div>
-
     </main>
-
 </template>
 
 <style scoped>
@@ -281,7 +357,6 @@ onUnmounted(() => {
     min-height: 100vh;
     padding: 24px;
 }
-
 .contenido {
     display: flex;
     gap: 24px;
@@ -289,23 +364,19 @@ onUnmounted(() => {
     justify-content: center;
     flex-wrap: wrap;
 }
-
 .juego {
     flex: 1;
     min-width: 300px;
 }
-
 .juego h2 {
     margin: 0 0 14px;
     font-size: 1.1rem;
     color: var(--text-dim);
 }
-
 .nombre {
     color: var(--accent);
     text-shadow: var(--glow);
 }
-
 .panel {
     width: 280px;
     min-width: 260px;
@@ -316,11 +387,27 @@ onUnmounted(() => {
     border-radius: 12px;
     box-shadow: var(--glow);
 }
-
 .panel h3 {
     margin: 0 0 12px;
     font-size: 0.9rem;
     color: var(--accent);
+}
+
+.boton-survivor {
+    width: 100%;
+    margin-bottom: 20px;
+    padding: 10px 14px;
+    color: var(--bg);
+    font: inherit;
+    font-weight: 600;
+    background: var(--accent);
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.boton-survivor:hover {
+    filter: brightness(1.12);
 }
 
 .panel ul {
@@ -328,66 +415,53 @@ onUnmounted(() => {
     padding: 0;
     list-style: none;
 }
-
 .panel li {
     margin-bottom: 8px;
     padding-bottom: 8px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
-
 .panel strong {
     color: var(--accent-2);
 }
-
-/* Zona activa */
 .zona-activa {
     background: #065f46;
     border: 2px solid #10b981;
     padding: 14px;
     border-radius: 8px;
 }
-
 .zona-activa p {
     margin: 6px 0 0;
     font-size: 13px;
     color: #a7f3d0;
 }
-
-/* Zona común */
 .zona-comuna {
     background: #334155;
     padding: 14px;
     border-radius: 8px;
 }
-
 .zona-comuna p {
     margin: 6px 0 0;
     font-size: 13px;
     color: #cbd5e1;
 }
-
-/* Título de objetos */
 .titulo-objetos {
     margin-top: 20px !important;
 }
-
-/* Controles */
+.zona-item {
+    margin-bottom: 12px;
+}
+.zona-item > span {
+    float: right;
+    color: var(--text-dim);
+}
+.zona-item > span.plena {
+    color: #ef4444;
+    font-weight: bold;
+}
 .controles {
     margin-top: 16px;
     font-size: 12px;
     color: var(--text-dim);
-}
-
-/* Cargando */
-.cargando {
-    color: var(--text-dim);
-    animation: pulso 1.4s ease-in-out infinite;
-}
-
-@keyframes pulso {
-    50% {
-        opacity: 0.4;
-    }
 }
 
 </style>

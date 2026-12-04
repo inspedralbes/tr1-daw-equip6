@@ -300,6 +300,7 @@ io.on('connection', (socket) => {
             estado: 'disponible',
             x: null,
             y: null,
+            zona: null,
             direccion: 'avall',
             moviendo: false
         });
@@ -335,7 +336,8 @@ io.on('connection', (socket) => {
                     x: usuario.x,
                     y: usuario.y,
                     direccion: usuario.direccion,
-                    moviendo: usuario.moviendo
+                    moviendo: usuario.moviendo,
+                    zona: usuario.zona   
                 });
             }
         }
@@ -381,6 +383,37 @@ io.on('connection', (socket) => {
             });
         }
 
+    });
+
+    // Recibir y compartir la zona del jugador
+    socket.on('jugador:zona', (data) => {
+        let usuario = usuaris.get(socket.id);
+
+        if (usuario) {
+            usuario.zona = data.zona;
+
+            socket.broadcast.emit('jugador:zona', {
+                id: socket.id,
+                zona: data.zona
+            });
+        }
+    });
+    
+    // Recibir un mensaje de chat y reenviarlo a todos
+    socket.on('chat:enviar', (data) => {
+        let usuario = usuaris.get(socket.id);
+        if (!usuario) return;
+
+        let text = String(data.text || '').trim().slice(0, 300); // máximo 300 caracteres
+        if (text === '') return;
+
+        io.emit('chat:mensaje', {
+            id: socket.id,
+            nom: usuario.nom,
+            color: usuario.color,
+            text: text,
+            hora: Date.now()
+        });
     });
 
     socket.on('disconnect', (reason) => {

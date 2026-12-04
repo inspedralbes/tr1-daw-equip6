@@ -4,3 +4,5 @@ dist
 .env
 front/certs/
 front/certbot-work/
+.env.development
+.env.production
