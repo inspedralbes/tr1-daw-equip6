@@ -7,57 +7,20 @@
 
     const casillasSeleccionadas = ref([]);
     const mensajeBarco = ref('');
-    const partidaPreparada = ref(false);
     const barcosColocados = ref(0);
     const barcos = ref([]);
-    const barcosTocados = ref([]);
     const barcosHundidos = ref(0);
+    const misBarcosHundidos = ref(0);
     const disparos = ref([]);
     const impactos = ref([]);
     const fallos = ref([]); 
-    const disparosRecibidos = ref([]);
+    const impactosRecibidos = ref([]);
+    const fallosRecibidos = ref([]);
     const partidaTerminada = ref(false);
     const miTurno = ref(true);
-    const idPartida = ref('');
-    const invitacionRecibida = ref(null);
     const heGanado = ref(false);
 
-    function escucharPartidaCreada(data) {
-        idPartida.value = data.id;
-        console.log('Partida creada:', data);
-    }
-    function recibirInvitacion(data) {
-        invitacionRecibida.value = data;
-        console.log('Invitación recibida:', data);
-    }
-    function escucharPartidaIniciada(data) {
-        idPartida.value = data.idPartida;
-        invitacionRecibida.value = null;
-
-        console.log('La partida ha comenzado:', data);
-    }
-    
-    function aceptarInvitacion() {
-        socket.emit('juego:aceptar', {
-            idPartida: invitacionRecibida.value.idPartida
-        });
-    }
-    function rechazarInvitacion() {
-        invitacionRecibida.value = null;
-    }
-    
-    function crearPartida() {
-        socket.emit('juego:crear', {
-            tipo: 'batalla-naval'
-        })
-    }
-
-    socket.on('juego:iniciado', escucharPartidaIniciada);
-    socket.on('juego:invitacion', recibirInvitacion);
-    socket.on('juego:creado', escucharPartidaCreada);
     socket.on('juego:preparado', (data) => {
-
-        partidaPreparada.value = true;
         miTurno.value = data.miTurno;
 
         if (miTurno.value) {
@@ -82,11 +45,12 @@
     });
 
     socket.on('juego:recibir-disparo', (data) => {
-        disparosRecibidos.value.push(data.casilla);
 
         if (data.acertado) {
+            impactosRecibidos.value.push(data.casilla);
             mensajeBarco.value = '¡El rival ha acertado en uno de tus barcos!';
         } else {
+            fallosRecibidos.value.push(data.casilla);
             mensajeBarco.value = 'El rival ha disparado al agua.';
         }
     });
@@ -96,6 +60,7 @@
             barcosHundidos.value++;
             mensajeBarco.value = '¡Has hundido un barco enemigo!';
         } else {
+            misBarcosHundidos.value++;
             mensajeBarco.value = '¡El rival ha hundido uno de tus barcos!';
         }
     });
@@ -112,13 +77,11 @@
     });
 
     onUnmounted(() => {
-        socket.off('juego:creado', escucharPartidaCreada);
-        socket.off('juego:invitacion', recibirInvitacion);
-        socket.off('juego:iniciado', escucharPartidaIniciada);
         socket.off('juego:preparado');
         socket.off('juego:turno');
         socket.off('juego:resultado-disparo');
         socket.off('juego:recibir-disparo');
+        socket.off('juego:barco-hundido');
         socket.off('juego:finalizada');
     });
 
@@ -161,6 +124,9 @@
 
                     mensajeBarco.value = '¡Flota preparada! Esperando al rival.';
                 }
+            } else {
+                casillasSeleccionadas.value = [];
+                mensajeBarco.value = '¡Colocación incorrecta! Inténtalo de nuevo.';
             }
         }
     }
@@ -219,37 +185,7 @@
 
         disparos.value.push(numero);
         miTurno.value = false;
-        return;
-
-        // Comprobar si hemos acertado
-        if (esBarco(numero)) {
-            impactos.value.push(numero);
-            barcosTocados.value.push(numero);
-            mensajeBarco.value = '¡Tocado! Has acertado en un barco.';
-
-            const barco = barcos.value.find(b => b.includes(numero));
-
-            if (barco && comprobarBarcoHundido(barco)) {
-                barcosHundidos.value++;
-                mensajeBarco.value = '¡Barco hundido!';
-
-                if (barcosHundidos.value === 3) {
-                    partidaTerminada.value = true;
-                    mensajeBarco.value = '¡Has ganado la partida!';
-                }
-            }
-
-        } else {
-            fallos.value.push(numero);
-            mensajeBarco.value = '¡Agua! No has acertado.';
-        }
     }
-
-    function simularTurnoRival() {
-        miTurno.value = true;
-        mensajeBarco.value = 'El rival ha terminado. ¡Vuelve a ser tu turno!';
-    }
-
     function casillaOcupada(numero) {
         for (let barco of barcos.value) {
             if (barco.includes(numero)) {
@@ -263,32 +199,11 @@
     function esBarco(numero) {
         return casillaOcupada(numero);
     }
-    function comprobarBarcoHundido(barco) {
-        return barco.every(casilla =>
-            barcosTocados.value.includes(casilla)
-        );
-    }
 </script>
 
 <template>     
 
 <main class="batalla">
-
-    <div v-if="invitacionRecibida" class="invitacion">
-        <h3>¡Has recibido una invitación!</h3>
-
-        <p>{{ invitacionRecibida.nom }} te invita a jugar.</p>
-        <div class="botones-invitacion">
-            <button @click="aceptarInvitacion">
-                Aceptar
-            </button>
-
-            <button @click="rechazarInvitacion">
-                Rechazar
-            </button>
-        </div>
-    </div>
-
     <!-- CABECERA -->
     <header class="cabecera">
         <div class="icono">⚓</div>
@@ -313,7 +228,7 @@
         <div>
             <span class="etiqueta">JUGADOR 1</span>
             <h2>Tu flota</h2>
-            <p>Prepara tus barcos para la batalla</p>
+            <p>Barcos hundidos: {{ misBarcosHundidos }} / 3</p>
         </div>
 
         <div class="versus">VS</div>
@@ -321,7 +236,7 @@
         <div class="enemigo">
             <span class="etiqueta">JUGADOR 2</span>
             <h2>Flota enemiga</h2>
-            <p>Esperando al oponente...</p>
+            <p>Barcos hundidos: {{ barcosHundidos }} / 3</p>
         </div>
     </section>
 
@@ -338,7 +253,9 @@
                     class="casilla"
                     :class="{ 
                         seleccionada: casillasSeleccionadas.includes(numero), 
-                        barco: esBarco(numero)
+                        barco: esBarco(numero),
+                        impacto: impactosRecibidos.includes(numero),
+                        fallo: fallosRecibidos.includes(numero)
                     }"
                     @click="seleccionarCasilla(numero)"
                 ></div>
@@ -374,19 +291,9 @@
         <div class="flota">
             <h3>⚓ TU FLOTA</h3>
             <p>Barcos colocados: {{ barcosColocados }} / 3</p>
-
-            <button @click="crearPartida">
-                Crear partida de prueba
-            </button>
-            <p v-if="idPartida">
-                ID de la partida: {{ idPartida }}
-            </p>
             <p v-if="barcosColocados === 3">
                 ¡Tu flota está preparada para combatir!
             </p>
-            <button v-if="barcosColocados === 3">
-                ⚔️ Esperando al rival...
-            </button>
 
             <div class="barco">
                 <span>🚢</span>
@@ -411,9 +318,6 @@
                     <small>3 casillas</small>
                 </div>
             </div>
-            <button v-if="!miTurno" @click="simularTurnoRival">
-                🔄 Simular turno del rival
-            </button>
         </div>
 
         <div class="panel-mensaje">
@@ -656,10 +560,6 @@
 .casilla.barco {
     background: #fbbf24;
     border-color: #fde68a;
-}
-.casilla.disparada {
-    background: #ef4444;
-    border-color: #fca5a5;
 }
 .casilla.impacto {
     background: #ef4444;

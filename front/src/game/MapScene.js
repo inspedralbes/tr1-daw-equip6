@@ -132,7 +132,8 @@ export class MapScene extends Phaser.Scene {
 
                 // Guardar la zona
                 this.zones.push({
-                    nom: propietats.nomSala || 'Sala',
+                    nom: propietats.nomSala || obj.name || 'Sala',
+                    nomJoc: propietats.nomJoc || null,
                     rect
                 });
 
@@ -446,7 +447,8 @@ export class MapScene extends Phaser.Scene {
             this.game.events.emit(
                 'canvi-zona',
                 trobada ? {
-                    nom: trobada.nom
+                    nom: trobada.nom,
+                    nomJoc: trobada.nomJoc
                 } : null
             );
         }
