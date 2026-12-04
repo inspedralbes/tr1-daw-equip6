@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
 import BatallaNaval from './components/BatallaNaval.vue'
@@ -39,6 +39,11 @@ const invitacionRecibida = ref(null);
 // Zona donde está George
 // Zona donde estoy (la usa el cuadro verde/gris del panel)
 const zonaActiva = ref(null);
+
+// Comprobar si estoy dentro de la zona de Batalla Naval
+const dentroBatallaNaval = computed(() => {
+    return zonaActiva.value?.nomJoc === 'Batalla Naval';
+});
 
 // Phaser avisa de que el mapa ha cargado: guardamos las zonas en el store
 function mapaCarregat(elements) {
@@ -208,17 +213,29 @@ onUnmounted(() => {
 
     <!-- PANTALLA 2: MAPA -->
     <main v-else class="mapa">
-        <div v-if="invitacionRecibida" class="invitacion">
-            <h3>¡Has recibido una invitación!</h3>
+        <!-- VENTANA DE INVITACIONES -->
+        <div v-if="dentroBatallaNaval" class="ventana-invitaciones">
+            <h3>⚓ Batalla Naval</h3>
 
-            <p>{{ invitacionRecibida.nom }} te invita a jugar.</p>
+            <p>Selecciona un jugador para invitarlo:</p>
 
-            <div class="botones-invitacion">
-                <button @click="aceptarInvitacion">Aceptar</button>
-                <button @click="rechazarInvitacion">Rechazar</button>
-            </div>
+            <ul>
+                <li v-for="jugador in jugadores" :key="jugador.id">
+                    {{ jugador.nom }}
+
+                    <button
+                        v-if="jugador.id !== socket.id"
+                        @click="invitarJugador(jugador.id)"
+                    >
+                        Invitar
+                    </button>
+                </li>
+            </ul>
+
+            <p v-if="jugadores.length === 0">
+                No hay otros jugadores conectados.
+            </p>
         </div>
-
         <div class="contenido">
 
             <!-- Mapa de Phaser -->
@@ -228,10 +245,6 @@ onUnmounted(() => {
                     Bienvenido,
                     <span class="nombre">{{ user.nom }}</span>
                 </h2>
-
-                <button @click="mostrarBatalla = true">
-                    ⚓ Probar Batalla Naval
-                </button>
 
                 <PhaserCanvas
                     :nom="user.nom"
@@ -288,10 +301,6 @@ onUnmounted(() => {
                 <ul>
                     <li v-for="jugador in jugadores" :key="jugador.id">
                         {{ jugador.nom }}
-
-                        <button @click="invitarJugador(jugador.id)">
-                            Invitar
-                        </button>
                     </li>
                 </ul>
 
@@ -349,6 +358,21 @@ onUnmounted(() => {
             </aside>
         </div>
     </main>
+    <!-- VENTANA DE INVITACIÓN -->
+     <div v-if="invitacionRecibida" class="fondo-invitacion"></div>
+    <div v-if="invitacionRecibida" class="invitacion">
+        <h3>🎮 ¡Has recibido una invitación!</h3>
+
+        <p>{{ invitacionRecibida.nom }} te invita a jugar a:</p>
+        <h2>
+            {{ invitacionRecibida.tipo === 'batalla-naval' ? '⚓ Batalla Naval' : invitacionRecibida.tipo }}
+        </h2>
+
+        <div class="botones-invitacion">
+            <button @click="aceptarInvitacion">Aceptar</button>
+            <button @click="rechazarInvitacion">Rechazar</button>
+        </div>
+    </div>
 </template>
 
 <style scoped>
@@ -464,4 +488,102 @@ onUnmounted(() => {
     color: var(--text-dim);
 }
 
+/* Ventana de invitaciones */
+.ventana-invitaciones {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 320px;
+    padding: 20px;
+    background: var(--surface);
+    border: 2px solid var(--accent);
+    border-radius: 12px;
+    box-shadow: var(--glow);
+    z-index: 1000;
+}
+
+.ventana-invitaciones h3 {
+    margin-top: 0;
+    color: var(--accent);
+}
+
+.ventana-invitaciones ul {
+    padding: 0;
+    list-style: none;
+}
+
+.ventana-invitaciones li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.ventana-invitaciones button {
+    padding: 6px 12px;
+    background: var(--accent);
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+/* Ventana emergente de invitación */
+.invitacion {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 340px;
+    padding: 22px;
+    background: var(--surface);
+    border: 2px solid var(--accent);
+    border-radius: 14px;
+    box-shadow: var(--glow);
+    text-align: center;
+    z-index: 2000;
+}
+
+.invitacion h3 {
+    margin-top: 0;
+    color: var(--accent);
+}
+
+.invitacion p {
+    color: var(--text-dim);
+}
+
+.botones-invitacion {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.botones-invitacion button {
+    padding: 9px 18px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.botones-invitacion button:first-child {
+    background: var(--accent);
+    color: var(--bg);
+}
+
+.botones-invitacion button:last-child {
+    background: #475569;
+    color: white;
+}
+.fondo-invitacion {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 1999;
+}
 </style>
