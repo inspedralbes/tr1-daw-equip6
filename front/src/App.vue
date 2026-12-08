@@ -25,6 +25,7 @@ const mostrarBatalla = ref(false);
 const mostrarSurvivor = ref(false);
 const mostrarWebRTC = ref(false);
 const mensaje = ref('');
+const entradaPendiente = ref(null);
 
 // Nombre y color pendientes de que el servidor los acepte
 let dadesPendents = null;
@@ -58,6 +59,36 @@ function canviZona(zona) {
     room.setZonaActual(zona);    
     room.canviarZonaJugador(socket.id, zona ? zona.nom : null);
     socket.emit('jugador:zona', { zona: zona ? zona.nom : null });
+
+    if (!zona) {
+        entradaPendiente.value = null;
+        return;
+    }
+
+    const nomZona = zona.nom?.trim().toLowerCase();
+    const nomJoc = zona.nomJoc?.trim().toLowerCase();
+
+    if (nomJoc === 'survivor' || nomZona === 'survivor') {
+        entradaPendiente.value = { pantalla: 'survivor', nombre: 'Survivor' };
+    } else if (nomZona === 'sala de reunions' || nomZona === 'sala de reuniones') {
+        entradaPendiente.value = { pantalla: 'webrtc', nombre: 'Sala de reuniones' };
+    } else {
+        entradaPendiente.value = null;
+    }
+}
+
+function confirmarEntrada() {
+    if (entradaPendiente.value?.pantalla === 'survivor') {
+        mostrarSurvivor.value = true;
+    } else if (entradaPendiente.value?.pantalla === 'webrtc') {
+        mostrarWebRTC.value = true;
+    }
+
+    entradaPendiente.value = null;
+}
+
+function cancelarEntrada() {
+    entradaPendiente.value = null;
 }
 
 // Enviar un mensaje de chat al servidor
@@ -382,6 +413,25 @@ onUnmounted(() => {
             </aside>
         </div>
     </main>
+    <div
+        v-if="entradaPendiente"
+        class="fondo-entrada"
+        @click.self="cancelarEntrada"
+    >
+        <section
+            class="confirmacion-entrada"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-confirmacion-entrada"
+        >
+            <h2 id="titulo-confirmacion-entrada">¿Quieres entrar?</h2>
+            <p>Has entrado en {{ entradaPendiente.nombre }}. ¿Confirmas que quieres acceder?</p>
+            <div class="botones-entrada">
+                <button type="button" @click="confirmarEntrada">Entrar</button>
+                <button type="button" @click="cancelarEntrada">Quedarme en el lobby</button>
+            </div>
+        </section>
+    </div>
     <!-- VENTANA DE INVITACIÓN -->
      <div v-if="invitacionRecibida" class="fondo-invitacion"></div>
     <div v-if="invitacionRecibida" class="invitacion">
@@ -611,5 +661,58 @@ onUnmounted(() => {
     height: 100%;
     background: rgba(0, 0, 0, 0.45);
     z-index: 1999;
+}
+
+.fondo-entrada {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 1500;
+}
+
+.confirmacion-entrada {
+    width: min(100%, 380px);
+    padding: 22px;
+    background: var(--surface);
+    border: 2px solid var(--accent);
+    border-radius: 14px;
+    box-shadow: var(--glow);
+    text-align: center;
+}
+
+.confirmacion-entrada h2 {
+    margin-top: 0;
+    color: var(--accent);
+}
+
+.confirmacion-entrada p {
+    color: var(--text-dim);
+}
+
+.botones-entrada {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.botones-entrada button {
+    padding: 9px 16px;
+    color: var(--bg);
+    font: inherit;
+    font-weight: 600;
+    background: var(--accent);
+    border: 0;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.botones-entrada button:last-child {
+    color: white;
+    background: #475569;
 }
 </style>
