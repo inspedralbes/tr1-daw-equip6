@@ -96,8 +96,22 @@ function enviarMissatge(text) {
     socket.emit('chat:enviar', { text });
 }
 
+function handleSocketConnect() {
+    if (mostrarMenu.value) {
+        mensaje.value = '';
+    }
+}
+
+function handleSocketConnectError(error) {
+    if (mostrarMenu.value) {
+        mensaje.value = `No se pudo conectar al servidor${error?.message ? `: ${error.message}` : '.'}`;
+    }
+}
+
 // Al arrancar: conectar y dejar escuchando los eventos
 onMounted(() => {
+    socket.on('connect', handleSocketConnect);
+    socket.on('connect_error', handleSocketConnectError);
     socket.connect();
 
     socket.on('UserResposta', (respuesta) => {
@@ -208,20 +222,25 @@ function abrirSurvivor() {
     mostrarSurvivor.value = true;
 }
 
-function salirSurvivor() {
-    mostrarSurvivor.value = false;
-}
-
 function abrirWebRTC() {
     mostrarWebRTC.value = true;
 }
 
-function salirWebRTC() {
+function salirAlLobby() {
+    mostrarBatalla.value = false;
+    mostrarSurvivor.value = false;
     mostrarWebRTC.value = false;
+    entradaPendiente.value = null;
+    zonaActiva.value = null;
+    room.setZonaActual(null);
+    room.canviarZonaJugador(socket.id, null);
+    socket.emit('jugador:zona', { zona: null });
 }
 
 // Limpiar listener
 onUnmounted(() => {
+    socket.off('connect', handleSocketConnect);
+    socket.off('connect_error', handleSocketConnectError);
     socket.off('UserResposta');
     socket.off('jugadores:actuals');
     socket.off('usuario:entrar');
@@ -239,24 +258,25 @@ onUnmounted(() => {
     <!-- PANTALLA 1: LOGIN -->
     <LoginView
         v-if="mostrarMenu"
+        :mensaje="mensaje"
         @confirmar="entrar"
     />
     <BatallaNaval 
         v-else-if="mostrarBatalla"
         :id-partida="idPartida"
-        @volver="mostrarBatalla = false"
+        @volver="salirAlLobby"
     />
 
     <SurvivorView
         v-else-if="mostrarSurvivor"
-        @salir="salirSurvivor"
+        @salir="salirAlLobby"
     />
 
     <WebRTCLab
         v-else-if="mostrarWebRTC"
         :session-name="user.nom"
         reuse-session
-        @salir="salirWebRTC"
+        @salir="salirAlLobby"
     />
 
     <!-- PANTALLA 2: MAPA -->
@@ -417,15 +437,19 @@ onUnmounted(() => {
         v-if="entradaPendiente"
         class="fondo-entrada"
         @click.self="cancelarEntrada"
+        @keydown.esc.window="cancelarEntrada"
     >
         <section
             class="confirmacion-entrada"
             role="dialog"
             aria-modal="true"
             aria-labelledby="titulo-confirmacion-entrada"
+            aria-describedby="descripcion-confirmacion-entrada"
         >
             <h2 id="titulo-confirmacion-entrada">¿Quieres entrar?</h2>
-            <p>Has entrado en {{ entradaPendiente.nombre }}. ¿Confirmas que quieres acceder?</p>
+            <p id="descripcion-confirmacion-entrada">
+                Has entrado en {{ entradaPendiente.nombre }}. ¿Confirmas que quieres acceder?
+            </p>
             <div class="botones-entrada">
                 <button type="button" @click="confirmarEntrada">Entrar</button>
                 <button type="button" @click="cancelarEntrada">Quedarme en el lobby</button>
@@ -714,5 +738,10 @@ onUnmounted(() => {
 .botones-entrada button:last-child {
     color: white;
     background: #475569;
+}
+
+.botones-entrada button:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 3px;
 }
 </style>

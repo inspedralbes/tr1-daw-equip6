@@ -251,7 +251,9 @@ function handleCallError(error) {
 // Registra de nuevo al usuario o recupera la lista tras una conexión.
 function handleSocketConnect() {
   socketConnected.value = true;
-  if (savedName) {
+  if (props.reuseSession) {
+    socket.emit('jugadores:solicitar');
+  } else if (savedName) {
     socket.emit('User', { nom: savedName, color: '#00e5ff' });
   } else if (registered.value) {
     socket.emit('jugadores:solicitar');
