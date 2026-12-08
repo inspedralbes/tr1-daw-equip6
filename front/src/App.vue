@@ -58,6 +58,22 @@ function canviZona(zona) {
     room.setZonaActual(zona);    
     room.canviarZonaJugador(socket.id, zona ? zona.nom : null);
     socket.emit('jugador:zona', { zona: zona ? zona.nom : null });
+
+    if (!zona) {
+        return;
+    }
+
+    const nomZona = zona.nom?.toLowerCase();
+    const nomJoc = zona.nomJoc?.toLowerCase();
+
+    if (nomJoc === 'survivor' || nomZona === 'survivor') {
+        mostrarSurvivor.value = true;
+        return;
+    }
+
+    if (nomZona === 'sala de reunions') {
+        mostrarWebRTC.value = true;
+    }
 }
 
 // Enviar un mensaje de chat al servidor
