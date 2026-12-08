@@ -2,6 +2,9 @@
 import { ref } from 'vue';
 
 const emit = defineEmits(['confirmar']);
+const props = defineProps({
+  mensaje: { type: String, default: '' }
+});
 
 const nom = ref('');
 const color = ref('#00e5ff');
@@ -26,6 +29,10 @@ function confirmar() {
       >
 
       <input type="color" v-model="color">
+
+      <p v-if="props.mensaje" class="mensaje-error" role="alert">
+        {{ props.mensaje }}
+      </p>
 
       <button type="submit" :disabled="!nom.trim()">
         Confirmar
@@ -97,6 +104,14 @@ button {
 
 button:hover:not(:disabled) {
   opacity: 0.85;
+}
+
+.mensaje-error {
+  align-self: stretch;
+  margin: 0;
+  color: #fca5a5;
+  font-size: 0.9rem;
+  text-align: center;
 }
 
 button:disabled {
