@@ -193,16 +193,18 @@ function abrirSurvivor() {
     mostrarSurvivor.value = true;
 }
 
-function salirSurvivor() {
-    mostrarSurvivor.value = false;
-}
-
 function abrirWebRTC() {
     mostrarWebRTC.value = true;
 }
 
-function salirWebRTC() {
+function volverAlLobby() {
+    mostrarBatalla.value = false;
+    mostrarSurvivor.value = false;
     mostrarWebRTC.value = false;
+    zonaActiva.value = null;
+    room.setZonaActual(null);
+    room.canviarZonaJugador(socket.id, null);
+    socket.emit('jugador:zona', { zona: null });
 }
 
 // Limpiar listener
@@ -234,14 +236,14 @@ onUnmounted(() => {
 
     <SurvivorView
         v-else-if="mostrarSurvivor"
-        @salir="salirSurvivor"
+        @salir="volverAlLobby"
     />
 
     <WebRTCLab
         v-else-if="mostrarWebRTC"
         :session-name="user.nom"
         reuse-session
-        @salir="salirWebRTC"
+        @salir="volverAlLobby"
     />
 
     <!-- PANTALLA 2: MAPA -->
