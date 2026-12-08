@@ -9,6 +9,7 @@ const { createCallSignaling } = require('./callSignaling');
 const server = http.createServer();
 const allowedOrigins = [
     'http://localhost:5173',
+    'http://localhost:5174',
     'https://localhost:8443',
     'https://spacebar.daw.inspedralbes.cat:8443'
 ];
