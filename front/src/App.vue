@@ -228,14 +228,6 @@ function rechazarInvitacion() {
     invitacionRecibida.value = null;
 }
 
-function abrirSurvivor() {
-    mostrarSurvivor.value = true;
-}
-
-function abrirWebRTC() {
-    mostrarWebRTC.value = true;
-}
-
 function salirAlLobby() {
     mostrarBatalla.value = false;
     mostrarSurvivor.value = false;
@@ -335,21 +327,6 @@ onUnmounted(() => {
 
             <!-- Panel de información -->
             <aside class="panel">
-
-                <button
-                    class="boton-survivor"
-                    type="button"
-                    @click="abrirSurvivor"
-                >
-                    Jugar Survivor
-                </button>
-                <button
-                    class="boton-webrtc"
-                    type="button"
-                    @click="abrirWebRTC"
-                >
-                    Videollamada directa
-                </button>
 
                 <!-- ESTADO DE PROXIMIDAD -->
                 <h3>Estat de Proximitat</h3>
@@ -523,25 +500,6 @@ onUnmounted(() => {
     margin: 0 0 12px;
     font-size: 0.9rem;
     color: var(--accent);
-}
-
-.boton-survivor,
-.boton-webrtc {
-    width: 100%;
-    margin-bottom: 20px;
-    padding: 10px 14px;
-    color: var(--bg);
-    font: inherit;
-    font-weight: 600;
-    background: var(--accent);
-    border: 0;
-    border-radius: 8px;
-    cursor: pointer;
-}
-
-.boton-survivor:hover,
-.boton-webrtc:hover {
-    filter: brightness(1.12);
 }
 
 .panel ul {
