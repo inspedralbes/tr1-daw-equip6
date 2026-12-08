@@ -38,16 +38,18 @@ const jugadores = ref([]);
 const idPartida = ref('');
 const jugadorPendiente = ref(null);
 const invitacionRecibida = ref(null);
+const accesoBatallaNavalConfirmado = ref(false);
 
 // Zona donde está George
 // Zona donde estoy (la usa el cuadro verde/gris del panel)
 const zonaActiva = ref(null);
-const posicionJugador = ref({ x: null, y: null });
-let temporizadorSalidaZona = null;
 
 // Comprobar si estoy dentro de la zona de Batalla Naval
 const dentroBatallaNaval = computed(() => {
     return zonaActiva.value?.nomJoc === 'Batalla Naval';
+});
+const mostrarPanelBatallaNaval = computed(() => {
+    return dentroBatallaNaval.value && accesoBatallaNavalConfirmado.value;
 });
 
 // Phaser avisa de que el mapa ha cargado: guardamos las zonas en el store
@@ -62,21 +64,41 @@ function canviZona(zona) {
     room.canviarZonaJugador(socket.id, zona ? zona.nom : null);
     socket.emit('jugador:zona', { zona: zona ? zona.nom : null });
 
-    if (!zona || temporizadorSalidaZona) {
+    if (!zona) {
+        accesoBatallaNavalConfirmado.value = false;
+        entradaPendiente.value = null;
         return;
     }
 
-    const nomZona = zona.nom?.toLowerCase();
-    const nomJoc = zona.nomJoc?.toLowerCase();
+    const nomZona = zona.nom?.trim().toLowerCase();
+    const nomJoc = zona.nomJoc?.trim().toLowerCase();
+    accesoBatallaNavalConfirmado.value = false;
 
-    if (nomJoc === 'survivor' || nomZona === 'survivor') {
+    if (nomJoc === 'batalla naval' || nomZona === 'batalla naval') {
+        entradaPendiente.value = { pantalla: 'batalla-naval', nombre: 'Batalla Naval' };
+    } else if (nomJoc === 'survivor' || nomZona === 'survivor') {
+        entradaPendiente.value = { pantalla: 'survivor', nombre: 'Survivor' };
+    } else if (nomZona === 'sala de reunions' || nomZona === 'sala de reuniones') {
+        entradaPendiente.value = { pantalla: 'webrtc', nombre: 'Sala de reuniones' };
+    } else {
+        entradaPendiente.value = null;
+    }
+}
+
+function confirmarEntrada() {
+    if (entradaPendiente.value?.pantalla === 'batalla-naval') {
+        accesoBatallaNavalConfirmado.value = true;
+    } else if (entradaPendiente.value?.pantalla === 'survivor') {
         mostrarSurvivor.value = true;
-        return;
-    }
-
-    if (nomZona === 'sala de reunions') {
+    } else if (entradaPendiente.value?.pantalla === 'webrtc') {
         mostrarWebRTC.value = true;
     }
+
+    entradaPendiente.value = null;
+}
+
+function cancelarEntrada() {
+    entradaPendiente.value = null;
 }
 
 // Enviar un mensaje de chat al servidor
@@ -214,28 +236,21 @@ function abrirWebRTC() {
     mostrarWebRTC.value = true;
 }
 
-function volverAlLobby() {
+function salirAlLobby() {
     mostrarBatalla.value = false;
     mostrarSurvivor.value = false;
     mostrarWebRTC.value = false;
+    entradaPendiente.value = null;
     zonaActiva.value = null;
     room.setZonaActual(null);
     room.canviarZonaJugador(socket.id, null);
     socket.emit('jugador:zona', { zona: null });
-    temporizadorSalidaZona = setTimeout(() => {
-        temporizadorSalidaZona = null;
-    }, 1000);
-}
-
-function actualizarPosicionJugador(posicion) {
-    posicionJugador.value = posicion;
 }
 
 // Limpiar listener
 onUnmounted(() => {
-    if (temporizadorSalidaZona) {
-        clearTimeout(temporizadorSalidaZona);
-    }
+    socket.off('connect', handleSocketConnect);
+    socket.off('connect_error', handleSocketConnectError);
     socket.off('UserResposta');
     socket.off('jugadores:actuals');
     socket.off('usuario:entrar');
@@ -264,20 +279,20 @@ onUnmounted(() => {
 
     <SurvivorView
         v-else-if="mostrarSurvivor"
-        @salir="volverAlLobby"
+        @salir="salirAlLobby"
     />
 
     <WebRTCLab
         v-else-if="mostrarWebRTC"
         :session-name="user.nom"
         reuse-session
-        @salir="volverAlLobby"
+        @salir="salirAlLobby"
     />
 
     <!-- PANTALLA 2: MAPA -->
     <main v-else class="mapa">
         <!-- VENTANA DE INVITACIONES -->
-        <div v-if="dentroBatallaNaval" class="ventana-invitaciones">
+        <div v-if="mostrarPanelBatallaNaval" class="ventana-invitaciones">
             <h3>⚓ Batalla Naval</h3>
 
             <p>Selecciona un jugador para invitarlo:</p>
@@ -312,10 +327,8 @@ onUnmounted(() => {
                 <PhaserCanvas
                     :nom="user.nom"
                     :color="user.color"
-                    :posicion-inicial="posicionJugador"
                     @mapa-carregat="mapaCarregat"
                     @canvi-zona="canviZona"
-                    @posicio-jugador="actualizarPosicionJugador"
                 />
 
             </section>
