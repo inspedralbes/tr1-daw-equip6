@@ -41,6 +41,8 @@ const invitacionRecibida = ref(null);
 // Zona donde está George
 // Zona donde estoy (la usa el cuadro verde/gris del panel)
 const zonaActiva = ref(null);
+const posicionJugador = ref({ x: null, y: null });
+let temporizadorSalidaZona = null;
 
 // Comprobar si estoy dentro de la zona de Batalla Naval
 const dentroBatallaNaval = computed(() => {
@@ -59,7 +61,7 @@ function canviZona(zona) {
     room.canviarZonaJugador(socket.id, zona ? zona.nom : null);
     socket.emit('jugador:zona', { zona: zona ? zona.nom : null });
 
-    if (!zona) {
+    if (!zona || temporizadorSalidaZona) {
         return;
     }
 
@@ -205,10 +207,20 @@ function volverAlLobby() {
     room.setZonaActual(null);
     room.canviarZonaJugador(socket.id, null);
     socket.emit('jugador:zona', { zona: null });
+    temporizadorSalidaZona = setTimeout(() => {
+        temporizadorSalidaZona = null;
+    }, 1000);
+}
+
+function actualizarPosicionJugador(posicion) {
+    posicionJugador.value = posicion;
 }
 
 // Limpiar listener
 onUnmounted(() => {
+    if (temporizadorSalidaZona) {
+        clearTimeout(temporizadorSalidaZona);
+    }
     socket.off('UserResposta');
     socket.off('jugadores:actuals');
     socket.off('usuario:entrar');
@@ -284,8 +296,10 @@ onUnmounted(() => {
                 <PhaserCanvas
                     :nom="user.nom"
                     :color="user.color"
+                    :posicion-inicial="posicionJugador"
                     @mapa-carregat="mapaCarregat"
                     @canvi-zona="canviZona"
+                    @posicio-jugador="actualizarPosicionJugador"
                 />
 
             </section>

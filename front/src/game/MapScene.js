@@ -8,6 +8,10 @@ export class MapScene extends Phaser.Scene {
 
         this.nomUsuario = datosUsuario.nom;
         this.colorUsuario = datosUsuario.color;
+        this.posicionInicial = {
+            x: datosUsuario.x,
+            y: datosUsuario.y
+        };
     }
 
     preload() {
@@ -105,6 +109,16 @@ export class MapScene extends Phaser.Scene {
                 this.avatar.setTint(
                     Phaser.Display.Color.HexStringToColor(this.colorUsuario).color
                 );
+
+                if (
+                    Number.isFinite(this.posicionInicial.x) &&
+                    Number.isFinite(this.posicionInicial.y)
+                ) {
+                    this.avatar.setPosition(
+                        this.posicionInicial.x,
+                        this.posicionInicial.y
+                    );
+                }
 
                 this.avatar.body.setSize(16, 12);
 
@@ -549,6 +563,11 @@ export class MapScene extends Phaser.Scene {
                 y: this.avatar.y,
                 direccion: this.direccio,
                 moviendo: vx !== 0 || vy !== 0
+            });
+
+            this.game.events.emit('posicio-jugador', {
+                x: this.avatar.x,
+                y: this.avatar.y
             });
 
             this.ultimoEnvio = ahora;
