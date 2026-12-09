@@ -60,26 +60,61 @@ function mapaCarregat(elements) {
 // Phaser avisa de que he cambiado de zona
 function canviZona(zona) {
     zonaActiva.value = zona;
-    room.setZonaActual(zona);    
+    room.setZonaActual(zona);
     room.canviarZonaJugador(socket.id, zona ? zona.nom : null);
-    socket.emit('jugador:zona', { zona: zona ? zona.nom : null });
+
+    socket.emit('jugador:zona', {
+        zona: zona ? zona.nom : null
+    });
+
+    const nomZona = zona?.nom?.trim().toLowerCase();
+    const nomJoc = zona?.nomJoc?.trim().toLowerCase();
+
+    let estado = 'disponible';
+
+    if (nomZona === 'sala de reunions' || nomZona === 'sala de reuniones') {
+        estado = 'videollamada';
+    } else if (
+        nomJoc === 'survivor' ||
+        nomZona === 'survivor' ||
+        nomJoc === 'batalla naval' ||
+        nomZona === 'batalla naval'
+    ) {
+        estado = 'jugando';
+    }
+
+    // Actualizar mi estado en la barra lateral
+    const miJugador = jugadores.value.find(j => j.id === socket.id);
+
+    if (miJugador) {
+        miJugador.estado = estado;
+    }
+
+    // Actualizar el estado en Phaser
+    socket.emit('jugador:estado', estado);
+
+    accesoBatallaNavalConfirmado.value = false;
 
     if (!zona) {
-        accesoBatallaNavalConfirmado.value = false;
         entradaPendiente.value = null;
         return;
     }
 
-    const nomZona = zona.nom?.trim().toLowerCase();
-    const nomJoc = zona.nomJoc?.trim().toLowerCase();
-    accesoBatallaNavalConfirmado.value = false;
-
     if (nomJoc === 'batalla naval' || nomZona === 'batalla naval') {
-        entradaPendiente.value = { pantalla: 'batalla-naval', nombre: 'Batalla Naval' };
+        entradaPendiente.value = {
+            pantalla: 'batalla-naval',
+            nombre: 'Batalla Naval'
+        };
     } else if (nomJoc === 'survivor' || nomZona === 'survivor') {
-        entradaPendiente.value = { pantalla: 'survivor', nombre: 'Survivor' };
+        entradaPendiente.value = {
+            pantalla: 'survivor',
+            nombre: 'Survivor'
+        };
     } else if (nomZona === 'sala de reunions' || nomZona === 'sala de reuniones') {
-        entradaPendiente.value = { pantalla: 'webrtc', nombre: 'Sala de reuniones' };
+        entradaPendiente.value = {
+            pantalla: 'webrtc',
+            nombre: 'Sala de reuniones'
+        };
     } else {
         entradaPendiente.value = null;
     }
@@ -184,9 +219,15 @@ onMounted(() => {
         room.eliminarJugador(data.id);
     });
 
-    // Cambios de zona
+    // Cambios de zona y estado de los jugadores
     socket.on('jugador:zona', (data) => {
         room.canviarZonaJugador(data.id, data.zona);
+
+        const jugador = jugadores.value.find(j => j.id === data.id);
+
+        if (jugador) {
+            jugador.estado = data.estado;
+        }
     });
 
     // Mensajes del chat
@@ -362,7 +403,22 @@ onUnmounted(() => {
 
                 <ul>
                     <li v-for="jugador in jugadores" :key="jugador.id">
+                        <span
+                            class="estado-circulo"
+                            :class="jugador.estado || 'disponible'"
+                        ></span>
+
                         {{ jugador.nom }}
+
+                        <small>
+                            {{
+                                jugador.estado === 'videollamada'
+                                    ? 'En videollamada'
+                                    : jugador.estado === 'jugando'
+                                        ? 'Jugando'
+                                        : 'Disponible'
+                            }}
+                        </small>
                     </li>
                 </ul>
 
@@ -711,5 +767,30 @@ onUnmounted(() => {
 .botones-entrada button:focus-visible {
     outline: 3px solid white;
     outline-offset: 3px;
+}
+.estado-circulo {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 6px;
+}
+
+.estado-circulo.disponible {
+    background: #22c55e;
+}
+
+.estado-circulo.videollamada {
+    background: #3b82f6;
+}
+
+.estado-circulo.jugando {
+    background: #f97316;
+}
+
+.panel li small {
+    display: block;
+    margin-left: 18px;
+    color: var(--text-dim);
 }
 </style>
