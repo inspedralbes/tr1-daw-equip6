@@ -1,5 +1,42 @@
 
 services:
+  db:
+    build:
+      context: ./db
+      dockerfile: Dockerfile
+    container_name: pixel-plaza-db
+    env_file:
+      - ./back/.env
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-pixel_plaza}
+      MYSQL_USER: ${DB_USER:-pixel_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-pixel_pass}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_pass}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--su-mysql", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+
+  phpmyadmin:
+    image: phpmyadmin:5.2.3-apache
+    container_name: pixel-plaza-pma
+    env_file:
+      - ./back/.env
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+    ports:
+      - "8081:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   back:
     build: ./back
     container_name: node
@@ -7,6 +44,14 @@ services:
       - ./back/.env
     ports:
       - "${BACK_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
   front:
@@ -17,7 +62,7 @@ services:
       - "443:8443"
     volumes:
       - /home/dockeruser/certificados/spacebar:/etc/nginx/certs:ro
-      #Cambiar al ngnix .conf la ruta del fitxers de configuracio.
+      # Cambiar en nginx.conf la ruta de los archivos de configuración.
     depends_on:
       - back
     restart: unless-stopped
@@ -48,3 +93,6 @@ services:
         fi
         exec turnserver "$$@"
     restart: unless-stopped
+
+volumes:
+  db_data:
