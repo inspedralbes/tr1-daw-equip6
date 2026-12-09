@@ -70,7 +70,9 @@
         heGanado.value = data.ganador === socket.id;
 
         if (data.ganador === socket.id) {
-            mensajeBarco.value = '¡Enhorabuena! Has ganado la partida.';
+            mensajeBarco.value = data.victoriaGuardada
+                ? '¡Enhorabuena! Has ganado la partida.'
+                : '¡Has ganado! No se pudo guardar la victoria.';
         } else {
             mensajeBarco.value = '¡Has perdido! El rival ha hundido todos tus barcos.';
         }

@@ -5,7 +5,9 @@ const { Server } = require('socket.io');
 const {
     obtenirOCrearUsuari,
     guardarMejorPuntuacion,
-    obtenirClasificacion
+    registrarVictoria,
+    obtenirClasificacion,
+    obtenirClassificacions
 } = require('./db');
 const { randomUUID } = require('crypto');
 const { createCallSignaling } = require('./callSignaling');
@@ -92,6 +94,26 @@ io.on('connection', (socket) => {
                 puntuacion,
                 clasificacion: [],
                 missatgeClasificacion: 'No se pudo cargar la clasificación'
+            });
+        }
+    });
+
+    socket.on('clasificaciones:solicitar', async () => {
+        if (!usuaris.has(socket.id)) {
+            return;
+        }
+
+        try {
+            const clasificaciones = await obtenirClassificacions();
+            socket.emit('clasificaciones:resultado', {
+                correcte: true,
+                clasificaciones
+            });
+        } catch (error) {
+            console.error('Error al cargar las clasificaciones:', error);
+            socket.emit('clasificaciones:resultado', {
+                correcte: false,
+                missatge: 'No se pudieron cargar las clasificaciones'
             });
         }
     });
@@ -223,7 +245,7 @@ io.on('connection', (socket) => {
     });
 
     // Recibir un disparo de un jugador
-    socket.on('juego:disparar', (data) => {
+    socket.on('juego:disparar', async (data) => {
         let partida = partidasJuegos.get(data.idPartida);
 
         if (!partida) return;
@@ -288,16 +310,23 @@ io.on('connection', (socket) => {
 
             // Comprobar si el jugador ha hundido los tres barcos
             if (partida.barcosHundidos[socket.id].length === 3) {
-
-                socket.emit('juego:finalizada', {
-                    ganador: socket.id
-                });
-
-                io.to(rival).emit('juego:finalizada', {
-                    ganador: socket.id
-                });
-
                 partida.terminada = true;
+                let victoriaGuardada = false;
+
+                try {
+                    await registrarVictoria(usuaris.get(socket.id).dbId, 'battleship');
+                    victoriaGuardada = true;
+                } catch (error) {
+                    console.error('Error al guardar la victoria de Batalla Naval:', error);
+                }
+
+                const resultado = {
+                    ganador: socket.id,
+                    victoriaGuardada
+                };
+
+                socket.emit('juego:finalizada', resultado);
+                io.to(rival).emit('juego:finalizada', resultado);
             }
         }
 

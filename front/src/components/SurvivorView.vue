@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import SurvivorCanvas from './SurvivorCanvas.vue';
 import { socket } from '../services/socket.js';
+import { formatearTiempo } from '../utils/formatoPuntuaciones.js';
 
 const emit = defineEmits(['salir']);
 const mostrarInstrucciones = ref(true);
@@ -13,18 +14,6 @@ const cargandoClasificacion = ref(false);
 const errorClasificacion = ref('');
 let intervaloCronometro = null;
 let inicioPartida = 0;
-
-function formatearTiempo(milisegundos, incluirMilisegundos = false) {
-    const minutos = Math.floor(milisegundos / 60000);
-    const segundos = Math.floor(milisegundos / 1000) % 60;
-    const tiempo = `${minutos.toString().padStart(2, '0')}:${segundos.toString().padStart(2, '0')}`;
-
-    if (!incluirMilisegundos) {
-        return tiempo;
-    }
-
-    return `${tiempo}.${(milisegundos % 1000).toString().padStart(3, '0')}`;
-}
 
 const tiempoFormateado = computed(() => formatearTiempo(segundosTranscurridos.value * 1000));
 

@@ -11,6 +11,7 @@ import { useRoomStore } from './stores/room';
 import './assets/theme.css';
 import ChatPanel from './components/ChatPanel.vue';
 import { useChatStore } from './stores/chat';
+import { formatearTiempo } from './utils/formatoPuntuaciones.js';
 
 
 // Stores de Pinia
@@ -43,14 +44,51 @@ const accesoBatallaNavalConfirmado = ref(false);
 // Zona donde está George
 // Zona donde estoy (la usa el cuadro verde/gris del panel)
 const zonaActiva = ref(null);
+const mostrarPanelClasificacion = ref(false);
+const clasificaciones = ref([]);
+const cargandoClasificaciones = ref(false);
+const errorClasificaciones = ref('');
 
 // Comprobar si estoy dentro de la zona de Batalla Naval
 const dentroBatallaNaval = computed(() => {
     return zonaActiva.value?.nomJoc === 'Batalla Naval';
 });
+const dentroZonaClasificacion = computed(() => (
+    zonaActiva.value?.nom?.trim().toLowerCase() === 'classificacion'
+));
 const mostrarPanelBatallaNaval = computed(() => {
     return dentroBatallaNaval.value && accesoBatallaNavalConfirmado.value;
 });
+
+function abrirPanelClasificacion() {
+    if (!dentroZonaClasificacion.value) {
+        return;
+    }
+
+    mostrarPanelClasificacion.value = true;
+    cargandoClasificaciones.value = true;
+    errorClasificaciones.value = '';
+    socket.emit('clasificaciones:solicitar');
+}
+
+function recibirClasificaciones(respuesta) {
+    cargandoClasificaciones.value = false;
+
+    if (!respuesta.correcte) {
+        errorClasificaciones.value = respuesta.missatge;
+        clasificaciones.value = [];
+        return;
+    }
+
+    clasificaciones.value = respuesta.clasificaciones || [];
+}
+
+function formatearPuntuacion(juego, puntuacion) {
+    const valor = Number(puntuacion);
+    return juego === 'spaceship'
+        ? formatearTiempo(valor, true)
+        : valor.toLocaleString('es-ES');
+}
 
 // Phaser avisa de que el mapa ha cargado: guardamos las zonas en el store
 function mapaCarregat(elements) {
@@ -63,6 +101,7 @@ function canviZona(zona) {
     room.setZonaActual(zona);    
     room.canviarZonaJugador(socket.id, zona ? zona.nom : null);
     socket.emit('jugador:zona', { zona: zona ? zona.nom : null });
+    mostrarPanelClasificacion.value = false;
 
     if (!zona) {
         accesoBatallaNavalConfirmado.value = false;
@@ -74,7 +113,10 @@ function canviZona(zona) {
     const nomJoc = zona.nomJoc?.trim().toLowerCase();
     accesoBatallaNavalConfirmado.value = false;
 
-    if (nomJoc === 'batalla naval' || nomZona === 'batalla naval') {
+    if (nomZona === 'classificacion') {
+        entradaPendiente.value = null;
+        abrirPanelClasificacion();
+    } else if (nomJoc === 'batalla naval' || nomZona === 'batalla naval') {
         entradaPendiente.value = { pantalla: 'batalla-naval', nombre: 'Batalla Naval' };
     } else if (nomJoc === 'survivor' || nomZona === 'survivor') {
         entradaPendiente.value = { pantalla: 'survivor', nombre: 'Survivor' };
@@ -193,6 +235,8 @@ onMounted(() => {
     socket.on('chat:mensaje', (missatge) => {
         chat.afegirMissatge(missatge);
     });
+
+    socket.on('clasificaciones:resultado', recibirClasificaciones);
 });
 
 // Se ejecuta al pulsar el botón del login
@@ -232,6 +276,7 @@ function salirAlLobby() {
     mostrarBatalla.value = false;
     mostrarSurvivor.value = false;
     mostrarWebRTC.value = false;
+    mostrarPanelClasificacion.value = false;
     entradaPendiente.value = null;
     zonaActiva.value = null;
     room.setZonaActual(null);
@@ -252,6 +297,7 @@ onUnmounted(() => {
     socket.off('juego:iniciado');
     socket.off('jugador:zona');
     socket.off('chat:mensaje');
+    socket.off('clasificaciones:resultado', recibirClasificaciones);
 });
 </script>
 
@@ -357,6 +403,15 @@ onUnmounted(() => {
                     </p>
                 </div>
 
+                <button
+                    v-if="dentroZonaClasificacion && !mostrarPanelClasificacion"
+                    type="button"
+                    class="boton-abrir-clasificacion"
+                    @click="abrirPanelClasificacion"
+                >
+                    Ver clasificación
+                </button>
+
                 <!-- JUGADORES CONECTADOS -->
                 <h3>Jugadores conectados</h3>
 
@@ -420,6 +475,82 @@ onUnmounted(() => {
             </aside>
         </div>
     </main>
+    <div
+        v-if="mostrarPanelClasificacion"
+        class="fondo-entrada"
+        @click.self="mostrarPanelClasificacion = false"
+    >
+        <section
+            class="ventana-invitaciones ventana-clasificacion"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-clasificacion"
+        >
+            <header class="cabecera-clasificacion">
+                <h3 id="titulo-clasificacion">Clasificaciones</h3>
+                <button
+                    type="button"
+                    class="boton-cerrar-clasificacion"
+                    aria-label="Cerrar clasificación"
+                    @click="mostrarPanelClasificacion = false"
+                >
+                    ×
+                </button>
+            </header>
+
+            <p v-if="cargandoClasificaciones" role="status">
+                Cargando clasificaciones...
+            </p>
+            <p v-else-if="errorClasificaciones" role="alert">
+                {{ errorClasificaciones }}
+            </p>
+            <div v-else-if="clasificaciones.length">
+                <details
+                    v-for="(juego, indice) in clasificaciones"
+                    :key="juego.slug"
+                    class="seccion-clasificacion"
+                    :open="indice === 0"
+                >
+                    <summary>{{ juego.name }}</summary>
+                    <p v-if="juego.puntuaciones.length === 0" class="sin-puntuaciones">
+                        Todavía no hay puntuaciones para este juego.
+                    </p>
+                    <div v-else class="tabla-lobby">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">#</th>
+                                    <th scope="col">Jugador</th>
+                                    <th scope="col">
+                                        {{
+                                            juego.slug === 'spaceship'
+                                                ? 'Tiempo'
+                                                : juego.slug === 'battleship'
+                                                    ? 'Victorias'
+                                                    : 'Puntos'
+                                        }}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="(puntuacion, posicion) in juego.puntuaciones"
+                                    :key="`${juego.slug}-${puntuacion.username}`"
+                                >
+                                    <td>{{ posicion + 1 }}</td>
+                                    <td>{{ puntuacion.username }}</td>
+                                    <td class="valor-puntuacion">
+                                        {{ formatearPuntuacion(juego.slug, puntuacion.score_value) }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
+            <p v-else>No hay juegos disponibles.</p>
+        </section>
+    </div>
     <div
         v-if="entradaPendiente"
         class="fondo-entrada"
@@ -690,6 +821,80 @@ onUnmounted(() => {
     justify-content: center;
     gap: 12px;
     margin-top: 20px;
+}
+
+.ventana-clasificacion {
+    width: min(100%, 720px);
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    text-align: left;
+}
+
+.cabecera-clasificacion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.ventana-invitaciones .boton-cerrar-clasificacion {
+    padding: 2px 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+}
+
+.boton-abrir-clasificacion {
+    width: 100%;
+    margin: 0 0 16px;
+}
+
+.seccion-clasificacion {
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.seccion-clasificacion summary {
+    display: flex;
+    padding: 14px 16px;
+    color: var(--accent);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.sin-puntuaciones {
+    padding: 0 16px;
+    color: var(--text-dim);
+}
+
+.tabla-lobby {
+    max-height: 320px;
+    overflow: auto;
+    padding: 0 16px 12px;
+}
+
+.tabla-lobby table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.tabla-lobby th,
+.tabla-lobby td {
+    padding: 9px 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+.tabla-lobby th {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+}
+
+.tabla-lobby .valor-puntuacion {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
 .botones-entrada button {
