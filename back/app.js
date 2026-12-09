@@ -430,16 +430,27 @@ io.on('connection', (socket) => {
 
     });
 
-    // Recibir y compartir la zona del jugador
+    // Recibir la zona y actualizar el estado del jugador
     socket.on('jugador:zona', (data) => {
         let usuario = usuaris.get(socket.id);
 
         if (usuario) {
             usuario.zona = data.zona;
 
+            let zona = String(data.zona || '').trim().toLowerCase();
+
+            if (zona === 'sala de reunions' || zona === 'sala de reuniones') {
+                usuario.estado = 'videollamada';
+            } else if (zona === 'survivor' || zona === 'batalla naval') {
+                usuario.estado = 'jugando';
+            } else {
+                usuario.estado = 'disponible';
+            }
+
             socket.broadcast.emit('jugador:zona', {
                 id: socket.id,
-                zona: data.zona
+                zona: data.zona,
+                estado: usuario.estado
             });
         }
     });
