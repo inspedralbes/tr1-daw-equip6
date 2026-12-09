@@ -146,7 +146,7 @@ export class MapScene extends Phaser.Scene {
 
                 // Guardar la zona
                 this.zones.push({
-                    nom: propietats.nomSala || obj.name || 'Sala',
+                    nom: propietats.nomJoc || propietats.nomSala || obj.name || 'Sala',
                     nomJoc: propietats.nomJoc || null,
                     rect
                 });
@@ -168,8 +168,7 @@ export class MapScene extends Phaser.Scene {
                 this.add.text(
                     cx,
                     obj.y + 12,
-                    propietats.nomSala || 'Sala',
-                    {
+                    propietats.nomJoc || propietats.nomSala || 'Sala',                    {
                         fontSize: '11px',
                         color: '#a7f3d0'
                     }
@@ -178,7 +177,7 @@ export class MapScene extends Phaser.Scene {
                 // Añadir la zona a la lista de Vue
                 elementsDetectats.push({
                     tipus: 'Zona',
-                    nom: propietats.nomSala || 'Sense nom',
+                    nom: propietats.nomJoc || propietats.nomSala || 'Sense nom',
                     aforament: propietats.aforament || 0
                 });
             }
@@ -354,17 +353,40 @@ export class MapScene extends Phaser.Scene {
             return;
         }
 
+        // Actualizar posición
         jugadorGuardado.personaje.setPosition(
             jugador.x,
             jugador.y
         );
 
+        // Actualizar dirección
+        let direccion = jugador.direccion || 'avall';
+
+        jugadorGuardado.direccion = direccion;
+
+        // Actualizar animación
+        if (jugador.moviendo) {
+            jugadorGuardado.personaje.anims.play(
+                `caminar-${direccion}`,
+                true
+            );
+        } else {
+            jugadorGuardado.personaje.anims.stop();
+
+            jugadorGuardado.personaje.setFrame(
+                this.frameQuiets[direccion]
+            );
+        }
+
+        // Actualizar posición del nombre
         jugadorGuardado.nombre.setPosition(
             jugador.x,
             jugador.y - 30
         );
+
+        // Actualizar posición del estado
         jugadorGuardado.estadoTexto.setPosition(
-            jugador.x, 
+            jugador.x,
             jugador.y + 25
         );
     }   
@@ -556,7 +578,7 @@ export class MapScene extends Phaser.Scene {
 
         let ahora = Date.now();
 
-        if (ahora - this.ultimoEnvio >= 50) {
+        if (ahora - this.ultimoEnvio >= 10) {
 
             socket.emit('jugador:mover', {
                 x: this.avatar.x,

@@ -115,7 +115,7 @@
                         {
                          "name":"nomSala",
                          "type":"string",
-                         "value":"classificacion"
+                         "value":"Classificació"
                         }, 
                         {
                          "name":"tipus",
@@ -138,7 +138,7 @@
                         {
                          "name":"nomJoc",
                          "type":"string",
-                         "value":"survivor"
+                         "value":"Survivor"
                         }, 
                         {
                          "name":"tipus",
