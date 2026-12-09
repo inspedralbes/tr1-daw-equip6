@@ -55,4 +55,24 @@ async function guardarMejorPuntuacion(userId, gameSlug, scoreValue) {
     );
 }
 
-module.exports = { pool, obtenirOCrearUsuari, guardarMejorPuntuacion };
+async function obtenirClasificacion(gameSlug) {
+    const [filas] = await pool.query(
+        `SELECT users.username, scores.score_value
+         FROM scores
+         JOIN users ON users.id = scores.user_id
+         JOIN games ON games.id = scores.game_id
+         WHERE games.slug = ?
+         ORDER BY scores.score_value DESC, scores.played_at ASC
+         LIMIT 10`,
+        [gameSlug]
+    );
+
+    return filas;
+}
+
+module.exports = {
+    pool,
+    obtenirOCrearUsuari,
+    guardarMejorPuntuacion,
+    obtenirClasificacion
+};

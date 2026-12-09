@@ -2,7 +2,11 @@ require('dotenv').config();
 
 const http = require('http');
 const { Server } = require('socket.io');
-const { obtenirOCrearUsuari, guardarMejorPuntuacion } = require('./db');
+const {
+    obtenirOCrearUsuari,
+    guardarMejorPuntuacion,
+    obtenirClasificacion
+} = require('./db');
 const { randomUUID } = require('crypto');
 const { createCallSignaling } = require('./callSignaling');
 
@@ -65,15 +69,29 @@ io.on('connection', (socket) => {
 
         try {
             await guardarMejorPuntuacion(usuario.dbId, 'spaceship', puntuacion);
-            socket.emit('survivor:resultado', {
-                correcte: true,
-                puntuacion
-            });
         } catch (error) {
             console.error('Error al guardar la puntuación de Survivor:', error);
             socket.emit('survivor:resultado', {
                 correcte: false,
                 missatge: 'No se pudo guardar la puntuación'
+            });
+            return;
+        }
+
+        try {
+            const clasificacion = await obtenirClasificacion('spaceship');
+            socket.emit('survivor:resultado', {
+                correcte: true,
+                puntuacion,
+                clasificacion
+            });
+        } catch (error) {
+            console.error('Error al cargar la clasificación de Survivor:', error);
+            socket.emit('survivor:resultado', {
+                correcte: true,
+                puntuacion,
+                clasificacion: [],
+                missatgeClasificacion: 'No se pudo cargar la clasificación'
             });
         }
     });
