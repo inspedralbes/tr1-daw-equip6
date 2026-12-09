@@ -1,6 +1,7 @@
 <script setup>
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import SurvivorCanvas from './SurvivorCanvas.vue';
+import { socket } from '../services/socket.js';
 
 const emit = defineEmits(['salir']);
 const mostrarInstrucciones = ref(true);
@@ -29,6 +30,7 @@ function iniciarPartida() {
         return;
     }
 
+    socket.emit('survivor:iniciar');
     iniciarCronometro();
     mostrarInstrucciones.value = false;
     tableroSurvivor.value?.iniciarPartida();
@@ -49,12 +51,14 @@ function terminarPartida(milisegundos) {
 
     segundosTranscurridos.value = Math.floor(milisegundos / 1000);
     tiempoFinal.value = milisegundos;
+    socket.emit('survivor:terminar');
 }
 
 function volverAJugar() {
     tiempoFinal.value = null;
     segundosTranscurridos.value = 0;
     tableroSurvivor.value?.reiniciarPartida();
+    socket.emit('survivor:iniciar');
     iniciarCronometro();
 }
 
@@ -68,6 +72,16 @@ onUnmounted(() => {
     if (intervaloCronometro !== null) {
         clearInterval(intervaloCronometro);
     }
+    socket.off('survivor:resultado');
+});
+
+onMounted(() => {
+    socket.on('survivor:resultado', (resultado) => {
+        if (resultado.correcte) {
+            tiempoFinal.value = resultado.puntuacion;
+            segundosTranscurridos.value = Math.floor(resultado.puntuacion / 1000);
+        }
+    });
 });
 </script>
 

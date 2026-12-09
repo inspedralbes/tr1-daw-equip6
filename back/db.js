@@ -35,4 +35,24 @@ async function obtenirOCrearUsuari(nom, color) {
     return resultat.insertId;
 }
 
-module.exports = { pool, obtenirOCrearUsuari };
+async function guardarMejorPuntuacion(userId, gameSlug, scoreValue) {
+    const [games] = await pool.query(
+        'SELECT id FROM games WHERE slug = ?',
+        [gameSlug]
+    );
+
+    if (games.length === 0) {
+        throw new Error(`Juego no encontrado: ${gameSlug}`);
+    }
+
+    await pool.query(
+        `INSERT INTO scores (user_id, game_id, score_value)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+            score_value = IF(VALUES(score_value) > score_value, VALUES(score_value), score_value),
+            played_at = IF(VALUES(score_value) > score_value, CURRENT_TIMESTAMP, played_at)`,
+        [userId, games[0].id, scoreValue]
+    );
+}
+
+module.exports = { pool, obtenirOCrearUsuari, guardarMejorPuntuacion };

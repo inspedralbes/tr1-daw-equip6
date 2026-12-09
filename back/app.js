@@ -2,7 +2,7 @@ require('dotenv').config();
 
 const http = require('http');
 const { Server } = require('socket.io');
-const { obtenirOCrearUsuari } = require('./db');
+const { obtenirOCrearUsuari, guardarMejorPuntuacion } = require('./db');
 const { randomUUID } = require('crypto');
 const { createCallSignaling } = require('./callSignaling');
 
@@ -28,6 +28,7 @@ const io = new Server(server, {
 const PORT = process.env.PORT || 3000;
 let usuaris = new Map();
 let partidasJuegos = new Map();
+let survivorInicios = new Map();
 const turnUrls = (process.env.TURN_URLS || '')
     .split(',')
     .map((url) => url.trim())
@@ -42,6 +43,40 @@ io.on('connection', (socket) => {
     callSignaling.register(socket);
 
     console.log('Cliente conectado:', socket.id);
+
+    socket.on('survivor:iniciar', () => {
+        if (!usuaris.has(socket.id)) {
+            return;
+        }
+
+        survivorInicios.set(socket.id, Date.now());
+    });
+
+    socket.on('survivor:terminar', async () => {
+        const usuario = usuaris.get(socket.id);
+        const inicio = survivorInicios.get(socket.id);
+
+        if (!usuario || inicio === undefined) {
+            return;
+        }
+
+        survivorInicios.delete(socket.id);
+        const puntuacion = Math.max(0, Date.now() - inicio);
+
+        try {
+            await guardarMejorPuntuacion(usuario.dbId, 'spaceship', puntuacion);
+            socket.emit('survivor:resultado', {
+                correcte: true,
+                puntuacion
+            });
+        } catch (error) {
+            console.error('Error al guardar la puntuación de Survivor:', error);
+            socket.emit('survivor:resultado', {
+                correcte: false,
+                missatge: 'No se pudo guardar la puntuación'
+            });
+        }
+    });
 
     socket.on('juego:crear', (data) => {
         if (!usuaris.has(socket.id)) {
@@ -470,6 +505,7 @@ io.on('connection', (socket) => {
         });
 
         callSignaling.disconnect(socket.id);
+        survivorInicios.delete(socket.id);
         usuaris.delete(socket.id);
     });
 
