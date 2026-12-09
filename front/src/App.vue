@@ -246,6 +246,23 @@ function entrar(dades) {
         color: dades.color
     });
 }
+
+// Abandonar el espacio y volver al login
+function sortir() {
+    socket.disconnect();
+
+    user.reset();
+    room.reset();
+    chat.reset();
+
+    zonaActiva.value = null;
+    mensaje.value = '';
+    dadesPendents = null;
+    mostrarMenu.value = true; // vuelve al login
+
+    socket.connect();         // reconecta para poder volver a entrar
+}
+
 // Invitar a un jugador
 function invitarJugador(idJugador) {
     jugadorPendiente.value = idJugador;
@@ -473,6 +490,10 @@ onUnmounted(() => {
                     Controls: WASD o Fletxes per moure's.
                 </p>
 
+                <!-- Botón para salir -->
+                <button class="btn-sortir" @click="sortir">
+                    Abandonar Pixel Plaza
+                </button>
             </aside>
         </div>
     </main>
@@ -792,5 +813,22 @@ onUnmounted(() => {
     display: block;
     margin-left: 18px;
     color: var(--text-dim);
+}
+.btn-sortir {
+    width: 100%;
+    margin-top: 16px;
+    padding: 10px;
+    background: transparent;
+    color: #ef4444;
+    border: 1px solid #ef4444;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.btn-sortir:hover {
+    background: #ef4444;
+    color: var(--bg);
 }
 </style>
