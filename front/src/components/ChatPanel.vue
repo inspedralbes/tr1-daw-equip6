@@ -1,33 +1,42 @@
 <script setup>
-import { ref, watch, nextTick } from 'vue';
+import { ref, watch, nextTick, onMounted } from 'vue';
 import { useChatStore } from '../stores/chat';
 
-// Mi id, para distinguir mis mensajes de los demás
-defineProps({
+const props = defineProps({
   meuId: { type: String, default: '' }
 });
-
 const emit = defineEmits(['enviar']);
 
 const chat = useChatStore();
 const text = ref('');
-const llista = ref(null); // referencia al <ul> para hacer scroll
+const llista = ref(null);
+const seguirFinal = ref(true);
 
 function enviar() {
-  const net = text.value.trim();
-  if (!net) return;
+  const missatge = text.value.trim();
+  if (!missatge) return;
 
-  emit('enviar', net);
+  seguirFinal.value = true;
+  emit('enviar', missatge);
   text.value = '';
 }
 
-// Cuando llega un mensaje, baja hasta el último
-watch(() => chat.missatges.length, async () => {
-  await nextTick(); // espera a que Vue pinte el mensaje nuevo
+function actualitzarScroll(event) {
+  const element = event.currentTarget;
+  seguirFinal.value = element.scrollHeight - element.scrollTop - element.clientHeight < 40;
+}
+
+watch(() => chat.missatges.at(-1), async () => {
+  await nextTick();
+  if (seguirFinal.value && llista.value) {
+    llista.value.scrollTop = llista.value.scrollHeight;
+  }
+});
+
+onMounted(() => {
   if (llista.value) llista.value.scrollTop = llista.value.scrollHeight;
 });
 
-// "14:05" a partir del timestamp
 function formatHora(ms) {
   return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
@@ -37,31 +46,39 @@ function formatHora(ms) {
   <div class="chat">
     <h3>Xat general</h3>
 
-    <ul ref="llista" class="missatges">
+    <ul
+      ref="llista"
+      class="missatges"
+      role="log"
+      aria-label="Mensajes del chat"
+      @scroll="actualitzarScroll"
+    >
       <li
         v-for="(m, i) in chat.missatges"
-        :key="i"
-        :class="{ meu: m.id === meuId }"
+        :key="`${m.id}-${m.hora}-${i}`"
+        :class="{ meu: m.id === props.meuId }"
       >
         <span class="autor" :style="{ color: m.color }">{{ m.nom }}</span>
-        <span class="hora">{{ formatHora(m.hora) }}</span>
+        <time class="hora">{{ formatHora(m.hora) }}</time>
         <p>{{ m.text }}</p>
       </li>
     </ul>
 
     <p v-if="chat.missatges.length === 0" class="buit">Encara no hi ha missatges</p>
 
-    <!-- .stop evita que las teclas lleguen a Phaser (WASD) mientras escribes -->
-    <form @submit.prevent="enviar">
+    <form class="composer" @submit.prevent="enviar">
       <input
         v-model="text"
         type="text"
         placeholder="Escriu un missatge..."
+        aria-label="Escribe un mensaje"
         maxlength="300"
         @keydown.stop
         @keyup.stop
       >
+      <button type="submit" :disabled="!text.trim()">Enviar</button>
     </form>
+    <p class="contador">{{ text.length }}/300</p>
   </div>
 </template>
 
@@ -72,11 +89,14 @@ function formatHora(ms) {
 
 .chat h3 {
   margin: 0 0 12px;
-  font-size: 0.9rem;
   color: var(--accent);
+  font-size: 0.9rem;
 }
 
 .missatges {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   height: 180px;
   margin: 0 0 10px;
   padding: 0;
@@ -85,13 +105,18 @@ function formatHora(ms) {
 }
 
 .missatges li {
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  align-self: flex-start;
+  max-width: 90%;
+  padding: 7px 10px;
+  border-radius: 10px 10px 10px 2px;
+  background: rgba(139, 92, 246, 0.12);
+  overflow-wrap: anywhere;
 }
 
 .missatges li.meu {
-  text-align: right;
+  align-self: flex-end;
+  border-radius: 10px 10px 2px 10px;
+  background: rgba(0, 229, 255, 0.1);
 }
 
 .autor {
@@ -100,37 +125,52 @@ function formatHora(ms) {
 
 .hora {
   margin-left: 6px;
-  font-size: 11px;
   color: var(--text-dim);
+  font-size: 11px;
 }
 
 .missatges p {
-  margin: 2px 0 0;
-  word-break: break-word;
+  margin: 3px 0 0;
 }
 
-.buit {
+.buit,
+.contador {
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 12px;
 }
 
-input {
-  width: 100%;
-  padding: 10px;
-  background: transparent;
+.composer {
+  display: flex;
+  gap: 8px;
+}
+
+.composer input {
+  min-width: 0;
+  flex: 1;
+  padding: 9px;
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
-  font-family: inherit;
-  font-size: 14px;
-  outline: none;
+  background: transparent;
+  font: inherit;
 }
 
-input::placeholder {
-  color: var(--text-dim);
+.composer button {
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--bg);
+  background: var(--accent);
+  font: inherit;
+  font-weight: 600;
 }
 
-input:focus {
-  border-color: var(--accent);
+.composer button:disabled {
+  opacity: 0.5;
+}
+
+.contador {
+  margin: 4px 0 0;
+  text-align: right;
 }
 </style>
