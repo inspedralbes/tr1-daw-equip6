@@ -28,6 +28,7 @@ const io = new Server(server, {
 const PORT = process.env.PORT || 3000;
 let usuaris = new Map();
 let partidasJuegos = new Map();
+let rooms = [];
 const turnUrls = (process.env.TURN_URLS || '')
     .split(',')
     .map((url) => url.trim())
@@ -37,6 +38,18 @@ const callSignaling = createCallSignaling(io, usuaris, {
     turnSecret: process.env.TURN_SHARED_SECRET || '',
     credentialTtlSeconds: Number(process.env.TURN_CREDENTIAL_TTL_SECONDS || 3600)
 });
+
+function contarJugadoresEnRoom(room) {
+    if (!room) return 0;
+
+    let total = 0;
+    for (const usuario of usuaris.values()) {
+        if (usuario.room === room) {
+            total++;
+        }
+    }
+    return total;
+}
 
 io.on('connection', (socket) => {
     callSignaling.register(socket);
@@ -53,6 +66,7 @@ io.on('connection', (socket) => {
 
         partidasJuegos.set(idPartida, {
             id: idPartida,
+            room: usuaris.get(socket.id).room,
             tipo: tipoJuego,
             jugadores: [socket.id]
         });
@@ -78,10 +92,16 @@ io.on('connection', (socket) => {
         }
 
         let jugadorInvitado = usuaris.get(data.idJugador);
+        let jugador = usuaris.get(socket.id);
 
-        if (!jugadorInvitado) {
+        if (!jugadorInvitado || !jugador) {
             return;
         }
+
+        if (jugadorInvitado.room !== jugador.room) {
+            return;
+        }
+
 
         if (data.idJugador === socket.id) {
             return;
@@ -89,7 +109,6 @@ io.on('connection', (socket) => {
 
         partida.jugadorInvitado = data.idJugador;
 
-        let jugador = usuaris.get(socket.id);
 
         io.to(data.idJugador).emit('juego:invitacion', {
             idPartida: partida.id,
@@ -101,13 +120,19 @@ io.on('connection', (socket) => {
 
     // Aceptar una invitación
     socket.on('juego:aceptar', (data) => {
-        if (!usuaris.has(socket.id)) {
+
+        let usuario = usuaris.get(socket.id);
+
+        if (!usuario) {
             return;
         }
 
         let partida = partidasJuegos.get(data.idPartida);
 
         if (!partida) {
+            return;
+        }
+        if (partida.room && usuario.room !== partida.room) {
             return;
         }
 
@@ -180,6 +205,10 @@ io.on('connection', (socket) => {
 
         // Buscar al rival
         let rival = partida.jugadores.find(id => id !== socket.id);
+
+        //evitar error si aún no hay rival o si falta colocar barcos
+        if (!rival) return;
+        if (!partida.barcos || !partida.barcos[rival]) return;
 
         // Guardar los disparos realizados
         if (!partida.disparos) {
@@ -282,6 +311,10 @@ io.on('connection', (socket) => {
 
     socket.on('User', async (data) => {
 
+        let roomElegida = String(data.room || 'mapa:1').trim();
+        if (!roomElegida) roomElegida = 'mapa:1';
+
+
         let nom = data.nom.trim();
         let color = data.color;
 
@@ -334,11 +367,18 @@ io.on('connection', (socket) => {
             return;
         }
 
+
+        if (!rooms.includes(roomElegida)) {
+            rooms.push(roomElegida);
+        }
+        socket.join(roomElegida);
+
         // Guardar usuario en memoria
         usuaris.set(socket.id, {
             dbId: dbId,
             nom: nom,
             color: color,
+            room: roomElegida,
             estado: 'disponible',
             x: null,
             y: null,
@@ -348,7 +388,7 @@ io.on('connection', (socket) => {
         });
 
         // Avisar a los demás usuarios
-        socket.broadcast.emit('usuario:entrar', {
+        socket.to(roomElegida).emit('usuario:entrar', {
             id: socket.id,
             nom: nom,
             color: color,
@@ -368,11 +408,12 @@ io.on('connection', (socket) => {
 
     // Enviar la lista de jugadores conectados
     socket.on('jugadores:solicitar', () => {
-
+        const miUsuario = usuaris.get(socket.id);
+        if (!miUsuario) return;
         let jugadores = [];
 
         for (let [id, usuario] of usuaris) {
-            if (id !== socket.id) {
+            if (id !== socket.id && usuario.room == miUsuario.room) {
                 jugadores.push({
                     id: id,
                     nom: usuario.nom,
@@ -382,7 +423,7 @@ io.on('connection', (socket) => {
                     y: usuario.y,
                     direccion: usuario.direccion,
                     moviendo: usuario.moviendo,
-                    zona: usuario.zona   
+                    zona: usuario.zona
                 });
             }
         }
@@ -393,77 +434,88 @@ io.on('connection', (socket) => {
 
     });
 
+    socket.on('rooms:listar', () => {
+        const lista = rooms.map((nombreRoom) => ({
+            nombre: nombreRoom,
+            cantidad: contarJugadoresEnRoom(nombreRoom)
+        }));
+
+        socket.emit('rooms:lista', lista);
+    });
+
+
     // Recibir y compartir la posición del jugador
     socket.on('jugador:estado', (nuevoEstado) => {
         let usuario = usuaris.get(socket.id);
-        if (usuario) {
-            usuario.estado = nuevoEstado;
+        if (!usuario || !usuario.room) return;
 
-            socket.broadcast.emit('jugador:estado', {
-                id: socket.id,
-                estado: nuevoEstado
-            });
-        }
+        usuario.estado = nuevoEstado;
+
+        socket.to(usuario.room).emit('jugador:estado', {
+            id: socket.id,
+            estado: nuevoEstado
+        });
+
     });
 
 
     socket.on('jugador:mover', (data) => {
 
         let usuario = usuaris.get(socket.id);
+        if (!usuario || !usuario.room) return;
 
-        if (usuario) {
-            usuario.x = data.x;
-            usuario.y = data.y;
-            usuario.direccion = data.direccion;
-            usuario.moviendo = data.moviendo;
+        usuario.x = data.x;
+        usuario.y = data.y;
+        usuario.direccion = data.direccion;
+        usuario.moviendo = data.moviendo;
 
-            socket.broadcast.emit('jugador:mover', {
-                id: socket.id,
-                nom: usuario.nom,
-                color: usuario.color,
-                x: usuario.x,
-                y: usuario.y,
-                direccion: usuario.direccion,
-                moviendo: usuario.moviendo
-            });
-        }
+        socket.to(usuario.room).emit('jugador:mover', {
+            id: socket.id,
+            nom: usuario.nom,
+            color: usuario.color,
+            x: usuario.x,
+            y: usuario.y,
+            direccion: usuario.direccion,
+            moviendo: usuario.moviendo
+        });
 
     });
 
     // Recibir la zona y actualizar el estado del jugador
     socket.on('jugador:zona', (data) => {
         let usuario = usuaris.get(socket.id);
+        if (!usuario || !usuario.room) return;
 
-        if (usuario) {
-            usuario.zona = data.zona;
 
-            let zona = String(data.zona || '').trim().toLowerCase();
+        usuario.zona = data.zona;
 
-            if (zona === 'sala de reunions' || zona === 'sala de reuniones') {
-                usuario.estado = 'videollamada';
-            } else if (zona === 'survivor' || zona === 'batalla naval') {
-                usuario.estado = 'jugando';
-            } else {
-                usuario.estado = 'disponible';
-            }
+        let zona = String(data.zona || '').trim().toLowerCase();
 
-            socket.broadcast.emit('jugador:zona', {
-                id: socket.id,
-                zona: data.zona,
-                estado: usuario.estado
-            });
+        if (zona === 'sala de reunions' || zona === 'sala de reuniones') {
+            usuario.estado = 'videollamada';
+        } else if (zona === 'survivor' || zona === 'batalla naval') {
+            usuario.estado = 'jugando';
+        } else {
+            usuario.estado = 'disponible';
         }
+
+        socket.to(usuario.room).emit('jugador:zona', {
+            id: socket.id,
+            zona: data.zona,
+            estado: usuario.estado
+        });
+
     });
-    
+
     // Recibir un mensaje de chat y reenviarlo a todos
     socket.on('chat:enviar', (data) => {
         let usuario = usuaris.get(socket.id);
-        if (!usuario) return;
+        if (!usuario || !usuario.room) return;
 
         let text = String(data.text || '').trim().slice(0, 300); // máximo 300 caracteres
         if (text === '') return;
 
-        io.emit('chat:mensaje', {
+        io.to(usuario.room).emit('chat:mensaje', {
             id: socket.id,
             nom: usuario.nom,
             color: usuario.color,
@@ -476,14 +528,30 @@ io.on('connection', (socket) => {
         console.log('Cliente desconectado:', socket.id);
         console.log('Motivo:', reason);
 
-        socket.broadcast.emit('usuario:salir', {
-            id: socket.id
-        });
+        const usuario = usuaris.get(socket.id);
+        const roomSalida = usuario?.room;
+
+        if (roomSalida) {
+            socket.to(roomSalida).emit('usuario:salir', {
+                id: socket.id
+            });
+        }
 
         callSignaling.disconnect(socket.id);
         usuaris.delete(socket.id);
-    });
 
+        if (roomSalida && typeof rooms !== 'undefined' && Array.isArray(rooms)) {
+            const quedaAlguien = Array.from(usuaris.values()).some(
+                (u) => u.room === roomSalida
+            );
+            if (!quedaAlguien) {
+                const idx = rooms.indexOf(roomSalida);
+                if (idx !== -1) {
+                    rooms.splice(idx, 1);
+                }
+            }
+        }
+    });
 });
 
 server.listen(PORT, "0.0.0.0", () => {

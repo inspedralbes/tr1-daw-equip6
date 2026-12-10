@@ -243,7 +243,8 @@ function entrar(dades) {
 
     socket.emit('User', {
         nom: dades.nom,
-        color: dades.color
+        color: dades.color,
+        room: dades
     });
 }
 
