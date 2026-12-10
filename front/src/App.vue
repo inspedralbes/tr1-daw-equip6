@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
-import BatallaNaval from './components/BatallaNaval.vue'
+import BatallaNaval from './components/BatallaNaval.vue';
 import SurvivorView from './components/SurvivorView.vue';
 import WebRTCLab from './components/WebRTCLab.vue';
 import { socket } from './services/socket.js';
@@ -160,7 +160,7 @@ onMounted(() => {
     socket.on('connect_error', handleSocketConnectError);
     socket.connect();
 
-    socket.on('UserResposta', (respuesta) => {
+    function handleUserResposta(respuesta) {
         if (respuesta.correcte) {
             user.setUsuari(dadesPendents);
             mostrarMenu.value = false;
@@ -169,10 +169,12 @@ onMounted(() => {
         } else {
             mensaje.value = respuesta.missatge;
         }
-    });
+    }
+
+    socket.on('UserResposta', handleUserResposta);
 
     // Lista de jugadores
-    socket.on('jugadores:actuals', (data) => {
+    function handleJugadoresActuals(data) {
         jugadores.value = data.jugadores;
 
         room.setJugadors(data.jugadores);
@@ -182,10 +184,12 @@ onMounted(() => {
             color: user.color,
             zona: room.zonaActual
         });
-    });
+    }
+
+    socket.on('jugadores:actuals', handleJugadoresActuals);
 
     // Crear partida e invitar
-    socket.on('juego:creado', (data) => {
+    function handleJuegoCreado(data) {
         idPartida.value = data.id;
 
         socket.emit('juego:invitar', {
@@ -194,35 +198,45 @@ onMounted(() => {
         });
 
         jugadorPendiente.value = null;
-    });
+    }
+
+    socket.on('juego:creado', handleJuegoCreado);
 
     // Recibir invitación
-    socket.on('juego:invitacion', (data) => {
+    function handleJuegoInvitacion(data) {
         invitacionRecibida.value = data;
-    });
+    }
+
+    socket.on('juego:invitacion', handleJuegoInvitacion);
 
     // Comenzar partida
-    socket.on('juego:iniciado', (data) => {
+    function handleJuegoIniciado(data) {
         idPartida.value = data.idPartida;
         idOponente.value = data.idOponente;
         invitacionRecibida.value = null;
         mostrarBatalla.value = true;
-    });
+    }
+
+    socket.on('juego:iniciado', handleJuegoIniciado);
 
     // Cuando entra un jugador
-    socket.on('usuario:entrar', (jugador) => {
+    function handleUsuarioEntrar(jugador) {
         socket.emit('jugadores:solicitar');
         room.afegirJugador({ ...jugador, zona: null });
-    });
+    }
+
+    socket.on('usuario:entrar', handleUsuarioEntrar);
 
     // Cuando sale un jugador
-    socket.on('usuario:salir', (data) => {
+    function handleUsuarioSalir(data) {
         socket.emit('jugadores:solicitar');
         room.eliminarJugador(data.id);
-    });
+    }
+
+    socket.on('usuario:salir', handleUsuarioSalir);
 
     // Cambios de zona y estado de los jugadores
-    socket.on('jugador:zona', (data) => {
+    function handleJugadorZona(data) {
         room.canviarZonaJugador(data.id, data.zona);
 
         const jugador = jugadores.value.find(j => j.id === data.id);
@@ -230,12 +244,16 @@ onMounted(() => {
         if (jugador) {
             jugador.estado = data.estado;
         }
-    });
+    }
+
+    socket.on('jugador:zona', handleJugadorZona);
 
     // Mensajes del chat
-    socket.on('chat:mensaje', (missatge) => {
+    function handleChatMensaje(missatge) {
         chat.afegirMissatge(missatge);
-    });
+    }
+
+    socket.on('chat:mensaje', handleChatMensaje);
 });
 
 // Se ejecuta al pulsar el botón del login
@@ -275,9 +293,6 @@ function invitarJugador(idJugador) {
 }
 // Aceptar invitación
 function aceptarInvitacion() {
-    console.log('Aceptando invitación:', invitacionRecibida.value);
-    console.log('Socket conectado:', socket.connected);
-
     socket.emit('juego:aceptar', {
         idPartida: invitacionRecibida.value.idPartida
     });
@@ -307,15 +322,15 @@ function salirAlLobby() {
 onUnmounted(() => {
     socket.off('connect', handleSocketConnect);
     socket.off('connect_error', handleSocketConnectError);
-    socket.off('UserResposta');
-    socket.off('jugadores:actuals');
-    socket.off('usuario:entrar');
-    socket.off('usuario:salir');
-    socket.off('juego:creado');
-    socket.off('juego:invitacion');
-    socket.off('juego:iniciado');
-    socket.off('jugador:zona');
-    socket.off('chat:mensaje');
+    socket.off('UserResposta', handleUserResposta);
+    socket.off('jugadores:actuals', handleJugadoresActuals);
+    socket.off('usuario:entrar', handleUsuarioEntrar);
+    socket.off('usuario:salir', handleUsuarioSalir);
+    socket.off('juego:creado', handleJuegoCreado);
+    socket.off('juego:invitacion', handleJuegoInvitacion);
+    socket.off('juego:iniciado', handleJuegoIniciado);
+    socket.off('jugador:zona', handleJugadorZona);
+    socket.off('chat:mensaje', handleChatMensaje);
 });
 </script>
 

@@ -590,10 +590,6 @@
         margin-left: 0;
     }
 
-    .tableros {
-        gap: 20px;
-    }
-
     .tablero {
         grid-template-columns: repeat(10, 26px);
     }
