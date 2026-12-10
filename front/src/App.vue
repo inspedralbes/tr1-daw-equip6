@@ -49,12 +49,25 @@ const clasificaciones = ref([]);
 const cargandoClasificaciones = ref(false);
 const errorClasificaciones = ref('');
 
+function normalizarNombre(nombre) {
+    return String(nombre || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+}
+
+function esZonaClasificacion(nombre) {
+    const nombreNormalizado = normalizarNombre(nombre);
+    return nombreNormalizado === 'classificacion' || nombreNormalizado === 'classificacio';
+}
+
 // Comprobar si estoy dentro de la zona de Batalla Naval
 const dentroBatallaNaval = computed(() => {
     return zonaActiva.value?.nomJoc === 'Batalla Naval';
 });
 const dentroZonaClasificacion = computed(() => (
-    zonaActiva.value?.nom?.trim().toLowerCase() === 'classificacion'
+    esZonaClasificacion(zonaActiva.value?.nom)
 ));
 const mostrarPanelBatallaNaval = computed(() => {
     return dentroBatallaNaval.value && accesoBatallaNavalConfirmado.value;
@@ -105,8 +118,8 @@ function canviZona(zona) {
         zona: zona ? zona.nom : null
     });
 
-    const nomZona = zona?.nom?.trim().toLowerCase();
-    const nomJoc = zona?.nomJoc?.trim().toLowerCase();
+    const nomZona = normalizarNombre(zona?.nom);
+    const nomJoc = normalizarNombre(zona?.nomJoc);
 
     let estado = 'disponible';
 
@@ -139,7 +152,7 @@ function canviZona(zona) {
         return;
     }
 
-    if (nomZona === 'classificacion') {
+    if (esZonaClasificacion(nomZona)) {
         entradaPendiente.value = null;
         abrirPanelClasificacion();
     } else if (nomJoc === 'batalla naval' || nomZona === 'batalla naval') {
