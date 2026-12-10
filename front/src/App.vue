@@ -340,6 +340,10 @@ function salirAlLobby() {
     room.setZonaActual(null);
     room.canviarZonaJugador(socket.id, null);
     socket.emit('jugador:zona', { zona: null });
+    
+    const miJugador = jugadores.value.find(j => j.id === socket.id);
+    if (miJugador) miJugador.estado = 'disponible';
+    socket.emit('jugador:estado', 'disponible');
 }
 
 // Limpiar listener
