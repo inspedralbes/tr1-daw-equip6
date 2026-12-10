@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 
 const LANE_COUNT = 6;
 const OBSTACLE_INTERVAL_MS = 1250;
-const OBSTACLE_SPEED = 280;
+const BASE_OBSTACLE_SPEED = 280;
+const OBSTACLE_SPEED_INCREMENT_PER_SECOND = 15;
+const MAX_OBSTACLE_SPEED = 900;
 
 export class SurvivorScene extends Phaser.Scene {
     constructor() {
@@ -117,12 +119,20 @@ export class SurvivorScene extends Phaser.Scene {
         });
     }
 
+    getObstacleSpeed() {
+        const elapsedSeconds = Math.max(0, (performance.now() - this.inicioPartida) / 1000);
+        return Math.min(
+            MAX_OBSTACLE_SPEED,
+            BASE_OBSTACLE_SPEED + elapsedSeconds * OBSTACLE_SPEED_INCREMENT_PER_SECOND
+        );
+    }
+
     update(time, delta) {
         if (!this.partidaIniciada || this.partidaTerminada) {
             return;
         }
 
-        const distance = OBSTACLE_SPEED * delta / 1000;
+        const distance = this.getObstacleSpeed() * delta / 1000;
 
         for (const obstacle of this.obstacles) {
             obstacle.sprite.y += distance;
