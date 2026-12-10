@@ -373,10 +373,18 @@ onUnmounted(() => {
             <!-- Mapa de Phaser -->
             <section class="juego">
 
-                <h2>
-                    Bienvenido,
-                    <span class="nombre">{{ user.nom }}</span>
-                </h2>
+                <div class="cabecera">
+                    <!-- Mensaje bienvenida-->
+                    <h2>
+                        Bienvenido,
+                        <span class="nombre">{{ user.nom }}</span>
+                    </h2>
+
+                    <!-- Botón para salir -->
+                    <button class="btn-sortir" @click="sortir">
+                        Abandonar Pixel Plaza
+                    </button>
+                </div>
 
                 <PhaserCanvas
                     :nom="user.nom"
@@ -386,6 +394,11 @@ onUnmounted(() => {
                 />
 
             </section>
+
+            <!-- Chat general-->
+            <aside class="panel chat-lateral">
+                <ChatPanel :meu-id="socket.id" @enviar="enviarMissatge" />
+            </aside>
 
             <!-- Panel de información -->
             <aside class="panel">
@@ -486,18 +499,11 @@ onUnmounted(() => {
                     </ul>
                 </div>
 
-                <!-- CHAT GENERAL -->
-                <ChatPanel :meu-id="socket.id" @enviar="enviarMissatge" />
-
                 <!-- CONTROLES -->
                 <p class="controles">
                     Controls: WASD o Fletxes per moure's.
                 </p>
 
-                <!-- Botón para salir -->
-                <button class="btn-sortir" @click="sortir">
-                    Abandonar Pixel Plaza
-                </button>
             </aside>
         </div>
     </main>
@@ -559,13 +565,16 @@ onUnmounted(() => {
     min-width: 300px;
 }
 .juego h2 {
-    margin: 0 0 14px;
+    margin: 0;
     font-size: 1.1rem;
     color: var(--text-dim);
 }
 .nombre {
     color: var(--accent);
     text-shadow: var(--glow);
+}
+.chat-lateral {
+    width: 300px;
 }
 .panel {
     width: 280px;
@@ -818,10 +827,15 @@ onUnmounted(() => {
     margin-left: 18px;
     color: var(--text-dim);
 }
+.cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
 .btn-sortir {
-    width: 100%;
-    margin-top: 16px;
-    padding: 10px;
+    padding: 8px 14px;
     background: transparent;
     color: #ef4444;
     border: 1px solid #ef4444;
@@ -830,7 +844,6 @@ onUnmounted(() => {
     font-size: 14px;
     cursor: pointer;
 }
-
 .btn-sortir:hover {
     background: #ef4444;
     color: var(--bg);
