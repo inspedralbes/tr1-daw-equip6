@@ -44,11 +44,6 @@
             return;
         }
 
-        if (callActive.value) {
-            errorMessage.value = 'Activa el dispositivo antes de iniciar la llamada.';
-            return;
-        }
-
         busy.value = true;
         errorMessage.value = '';
 
@@ -65,6 +60,11 @@
             }
 
             mediaStream.value.addTrack(newTrack);
+
+            if (peerConnection) {
+                peerConnection.addTrack(newTrack, mediaStream.value);
+                await createOffer();
+            }
 
             await nextTick();
 
@@ -135,7 +135,9 @@
     }
 
     async function createOffer() {
-        makePeerConnection();
+        if (!peerConnection) {
+            makePeerConnection();
+        }
 
         const offer = await peerConnection.createOffer();
         await peerConnection.setLocalDescription(offer);
@@ -149,7 +151,9 @@
         activeCallId = data.llamadaId;
         activePeerId = props.opponentId;
 
-        makePeerConnection();
+        if (!peerConnection) {
+            makePeerConnection();
+        }
 
         await peerConnection.setRemoteDescription(
             new RTCSessionDescription(data.oferta)
