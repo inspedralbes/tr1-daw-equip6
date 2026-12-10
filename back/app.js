@@ -124,12 +124,14 @@ io.on('connection', (socket) => {
 
         io.to(partida.jugadores[0]).emit('juego:iniciado', {
             idPartida: partida.id,
-            tipo: partida.tipo
+            tipo: partida.tipo,
+            idOponente: partida.jugadores[1]
         });
 
         socket.emit('juego:iniciado', {
             idPartida: partida.id,
-            tipo: partida.tipo
+            tipo: partida.tipo,
+            idOponente: partida.jugadores[0]
         });
     });
 

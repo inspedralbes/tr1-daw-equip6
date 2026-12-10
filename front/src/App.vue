@@ -36,6 +36,7 @@ const elementsMapa = ref([]);
 // Lista de jugadores
 const jugadores = ref([]);
 const idPartida = ref('');
+const idOponente = ref('');
 const jugadorPendiente = ref(null);
 const invitacionRecibida = ref(null);
 const accesoBatallaNavalConfirmado = ref(false);
@@ -203,6 +204,7 @@ onMounted(() => {
     // Comenzar partida
     socket.on('juego:iniciado', (data) => {
         idPartida.value = data.idPartida;
+        idOponente.value = data.idOponente;
         invitacionRecibida.value = null;
         mostrarBatalla.value = true;
     });
@@ -328,6 +330,7 @@ onUnmounted(() => {
     <BatallaNaval 
         v-else-if="mostrarBatalla"
         :id-partida="idPartida"
+        :id-oponente="idOponente"
         @volver="salirAlLobby"
     />
 
