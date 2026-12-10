@@ -1,9 +1,15 @@
 import Phaser from 'phaser';
 
 const LANE_COUNT = 6;
-const OBSTACLE_INTERVAL_MS = 1250;
+
+//Intervalo entre aparicion de obstaculos
+const BASE_OBSTACLE_INTERVAL_MS = 1250;
+const OBSTACLE_INTERVAL_DECREMENT_PER_SECOND = 25;
+const MIN_OBSTACLE_INTERVAL_MS = 350;
+
+//Velocidad obstaculos
 const BASE_OBSTACLE_SPEED = 280;
-const OBSTACLE_SPEED_INCREMENT_PER_SECOND = 15;
+const OBSTACLE_SPEED_INCREMENT_PER_SECOND = 20;
 const MAX_OBSTACLE_SPEED = 900;
 
 export class SurvivorScene extends Phaser.Scene {
@@ -74,12 +80,25 @@ export class SurvivorScene extends Phaser.Scene {
         this.partidaIniciada = true;
         this.inicioPartida = performance.now();
         this.spawnObstacle();
-        this.obstacleSpawner = this.time.addEvent({
-            delay: OBSTACLE_INTERVAL_MS,
-            loop: true,
-            callback: this.spawnObstacle,
-            callbackScope: this
-        });
+        this.scheduleNextObstacle();
+    }
+
+    scheduleNextObstacle() {
+        if (!this.partidaIniciada || this.partidaTerminada) {
+            return;
+        }
+
+        this.obstacleSpawner = this.time.delayedCall(
+            this.getObstacleInterval(),
+            () => {
+                if (!this.partidaIniciada || this.partidaTerminada) {
+                    return;
+                }
+
+                this.spawnObstacle();
+                this.scheduleNextObstacle();
+            }
+        );
     }
 
     restartGame() {
@@ -119,11 +138,21 @@ export class SurvivorScene extends Phaser.Scene {
         });
     }
 
+    getElapsedSeconds() {
+        return Math.max(0, (performance.now() - this.inicioPartida) / 1000);
+    }
+
+    getObstacleInterval() {
+        return Math.max(
+            MIN_OBSTACLE_INTERVAL_MS,
+            BASE_OBSTACLE_INTERVAL_MS - this.getElapsedSeconds() * OBSTACLE_INTERVAL_DECREMENT_PER_SECOND
+        );
+    }
+
     getObstacleSpeed() {
-        const elapsedSeconds = Math.max(0, (performance.now() - this.inicioPartida) / 1000);
         return Math.min(
             MAX_OBSTACLE_SPEED,
-            BASE_OBSTACLE_SPEED + elapsedSeconds * OBSTACLE_SPEED_INCREMENT_PER_SECOND
+            BASE_OBSTACLE_SPEED + this.getElapsedSeconds() * OBSTACLE_SPEED_INCREMENT_PER_SECOND
         );
     }
 
@@ -189,8 +218,10 @@ export class SurvivorScene extends Phaser.Scene {
 
     terminarPartida() {
         this.partidaTerminada = true;
-        this.time.removeEvent(this.obstacleSpawner);
-        this.obstacleSpawner = null;
+        if (this.obstacleSpawner) {
+            this.time.removeEvent(this.obstacleSpawner);
+            this.obstacleSpawner = null;
+        }
         this.game.events.emit(
             'survivor:over',
             Math.floor(performance.now() - this.inicioPartida)
