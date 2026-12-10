@@ -153,105 +153,96 @@ function handleSocketConnectError(error) {
         mensaje.value = `No se pudo conectar al servidor${error?.message ? `: ${error.message}` : '.'}`;
     }
 }
+function handleUserResposta(respuesta) {
+    if (respuesta.correcte) {
+        user.setUsuari(dadesPendents);
+        mostrarMenu.value = false;
+        mensaje.value = '';
+        socket.emit('jugadores:solicitar');
+    } else {
+        mensaje.value = respuesta.missatge;
+    }
+}
 
+// Lista de jugadores
+function handleJugadoresActuals(data) {
+    jugadores.value = data.jugadores;
+
+    room.setJugadors(data.jugadores);
+    room.afegirJugador({
+        id: socket.id,
+        nom: user.nom,
+        color: user.color,
+        zona: room.zonaActual
+    });
+}
+// Crear partida e invitar
+function handleJuegoCreado(data) {
+    idPartida.value = data.id;
+
+    socket.emit('juego:invitar', {
+        idPartida: data.id,
+        idJugador: jugadorPendiente.value
+    });
+
+    jugadorPendiente.value = null;
+}
+// Recibir invitación
+function handleJuegoInvitacion(data) {
+    invitacionRecibida.value = data;
+}
+// Comenzar partida
+function handleJuegoIniciado(data) {
+    idPartida.value = data.idPartida;
+    idOponente.value = data.idOponente;
+    invitacionRecibida.value = null;
+    mostrarBatalla.value = true;
+}
+// Cuando entra un jugador
+function handleUsuarioEntrar(jugador) {
+    socket.emit('jugadores:solicitar');
+    room.afegirJugador({ ...jugador, zona: null });
+}
+// Cuando sale un jugador
+function handleUsuarioSalir(data) {
+    socket.emit('jugadores:solicitar');
+    room.eliminarJugador(data.id);
+}
+// Cambios de zona y estado de los jugadores
+function handleJugadorZona(data) {
+    room.canviarZonaJugador(data.id, data.zona);
+
+    const jugador = jugadores.value.find(j => j.id === data.id);
+
+    if (jugador) {
+        jugador.estado = data.estado;
+    }
+}
+// Mensajes del chat
+function handleChatMensaje(missatge) {
+    chat.afegirMissatge(missatge);
+}
 // Al arrancar: conectar y dejar escuchando los eventos
 onMounted(() => {
     socket.on('connect', handleSocketConnect);
     socket.on('connect_error', handleSocketConnectError);
     socket.connect();
 
-    function handleUserResposta(respuesta) {
-        if (respuesta.correcte) {
-            user.setUsuari(dadesPendents);
-            mostrarMenu.value = false;
-            mensaje.value = '';
-            socket.emit('jugadores:solicitar');
-        } else {
-            mensaje.value = respuesta.missatge;
-        }
-    }
-
     socket.on('UserResposta', handleUserResposta);
-
-    // Lista de jugadores
-    function handleJugadoresActuals(data) {
-        jugadores.value = data.jugadores;
-
-        room.setJugadors(data.jugadores);
-        room.afegirJugador({
-            id: socket.id,
-            nom: user.nom,
-            color: user.color,
-            zona: room.zonaActual
-        });
-    }
 
     socket.on('jugadores:actuals', handleJugadoresActuals);
 
-    // Crear partida e invitar
-    function handleJuegoCreado(data) {
-        idPartida.value = data.id;
-
-        socket.emit('juego:invitar', {
-            idPartida: data.id,
-            idJugador: jugadorPendiente.value
-        });
-
-        jugadorPendiente.value = null;
-    }
-
     socket.on('juego:creado', handleJuegoCreado);
-
-    // Recibir invitación
-    function handleJuegoInvitacion(data) {
-        invitacionRecibida.value = data;
-    }
 
     socket.on('juego:invitacion', handleJuegoInvitacion);
 
-    // Comenzar partida
-    function handleJuegoIniciado(data) {
-        idPartida.value = data.idPartida;
-        idOponente.value = data.idOponente;
-        invitacionRecibida.value = null;
-        mostrarBatalla.value = true;
-    }
-
     socket.on('juego:iniciado', handleJuegoIniciado);
-
-    // Cuando entra un jugador
-    function handleUsuarioEntrar(jugador) {
-        socket.emit('jugadores:solicitar');
-        room.afegirJugador({ ...jugador, zona: null });
-    }
 
     socket.on('usuario:entrar', handleUsuarioEntrar);
 
-    // Cuando sale un jugador
-    function handleUsuarioSalir(data) {
-        socket.emit('jugadores:solicitar');
-        room.eliminarJugador(data.id);
-    }
-
     socket.on('usuario:salir', handleUsuarioSalir);
 
-    // Cambios de zona y estado de los jugadores
-    function handleJugadorZona(data) {
-        room.canviarZonaJugador(data.id, data.zona);
-
-        const jugador = jugadores.value.find(j => j.id === data.id);
-
-        if (jugador) {
-            jugador.estado = data.estado;
-        }
-    }
-
     socket.on('jugador:zona', handleJugadorZona);
-
-    // Mensajes del chat
-    function handleChatMensaje(missatge) {
-        chat.afegirMissatge(missatge);
-    }
 
     socket.on('chat:mensaje', handleChatMensaje);
 });
