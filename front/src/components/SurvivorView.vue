@@ -1,26 +1,19 @@
 <script setup>
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import SurvivorCanvas from './SurvivorCanvas.vue';
+import { socket } from '../services/socket.js';
+import { formatearTiempo } from '../utils/formatoPuntuaciones.js';
 
 const emit = defineEmits(['salir']);
 const mostrarInstrucciones = ref(true);
 const tableroSurvivor = ref(null);
 const segundosTranscurridos = ref(0);
 const tiempoFinal = ref(null);
+const clasificacion = ref([]);
+const cargandoClasificacion = ref(false);
+const errorClasificacion = ref('');
 let intervaloCronometro = null;
 let inicioPartida = 0;
-
-function formatearTiempo(milisegundos, incluirMilisegundos = false) {
-    const minutos = Math.floor(milisegundos / 60000);
-    const segundos = Math.floor(milisegundos / 1000) % 60;
-    const tiempo = `${minutos.toString().padStart(2, '0')}:${segundos.toString().padStart(2, '0')}`;
-
-    if (!incluirMilisegundos) {
-        return tiempo;
-    }
-
-    return `${tiempo}.${(milisegundos % 1000).toString().padStart(3, '0')}`;
-}
 
 const tiempoFormateado = computed(() => formatearTiempo(segundosTranscurridos.value * 1000));
 
@@ -29,6 +22,7 @@ function iniciarPartida() {
         return;
     }
 
+    socket.emit('survivor:iniciar');
     iniciarCronometro();
     mostrarInstrucciones.value = false;
     tableroSurvivor.value?.iniciarPartida();
@@ -49,13 +43,35 @@ function terminarPartida(milisegundos) {
 
     segundosTranscurridos.value = Math.floor(milisegundos / 1000);
     tiempoFinal.value = milisegundos;
+    clasificacion.value = [];
+    cargandoClasificacion.value = true;
+    errorClasificacion.value = '';
+    socket.emit('survivor:terminar');
 }
 
 function volverAJugar() {
     tiempoFinal.value = null;
     segundosTranscurridos.value = 0;
+    clasificacion.value = [];
+    cargandoClasificacion.value = false;
+    errorClasificacion.value = '';
     tableroSurvivor.value?.reiniciarPartida();
+    socket.emit('survivor:iniciar');
     iniciarCronometro();
+}
+
+function recibirResultadoSurvivor(resultado) {
+    cargandoClasificacion.value = false;
+
+    if (!resultado.correcte) {
+        errorClasificacion.value = resultado.missatge;
+        return;
+    }
+
+    tiempoFinal.value = resultado.puntuacion;
+    segundosTranscurridos.value = Math.floor(resultado.puntuacion / 1000);
+    clasificacion.value = resultado.clasificacion || [];
+    errorClasificacion.value = resultado.missatgeClasificacion || '';
 }
 
 const tiempoFinalFormateado = computed(() => {
@@ -68,6 +84,11 @@ onUnmounted(() => {
     if (intervaloCronometro !== null) {
         clearInterval(intervaloCronometro);
     }
+    socket.off('survivor:resultado', recibirResultadoSurvivor);
+});
+
+onMounted(() => {
+    socket.on('survivor:resultado', recibirResultadoSurvivor);
 });
 </script>
 
@@ -133,6 +154,30 @@ onUnmounted(() => {
                 <p class="etiqueta">Partida terminada</p>
                 <h2 id="titulo-resultado">Tiempo de supervivencia</h2>
                 <p class="tiempo-resultado">{{ tiempoFinalFormateado }}</p>
+                <section class="clasificacion">
+                    <h3>Clasificación</h3>
+                    <p v-if="cargandoClasificacion">Cargando clasificación...</p>
+                    <p v-else-if="errorClasificacion" role="status">{{ errorClasificacion }}</p>
+                    <p v-else-if="clasificacion.length === 0">Todavía no hay puntuaciones.</p>
+                    <div v-else class="tabla-clasificacion">
+                        <table aria-label="Clasificación de Survivor">
+                            <thead>
+                                <tr>
+                                    <th scope="col">#</th>
+                                    <th scope="col">Jugador</th>
+                                    <th scope="col">Tiempo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="(jugador, indice) in clasificacion" :key="`${jugador.username}-${indice}`">
+                                    <td>{{ indice + 1 }}</td>
+                                    <td>{{ jugador.username }}</td>
+                                    <td>{{ formatearTiempo(Number(jugador.score_value), true) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
                 <div class="acciones">
                     <button
                         type="button"
@@ -144,6 +189,7 @@ onUnmounted(() => {
                     <button
                         type="button"
                         class="boton-principal"
+                        :disabled="cargandoClasificacion"
                         @click="volverAJugar"
                     >
                         Volver a jugar
@@ -223,7 +269,9 @@ onUnmounted(() => {
 }
 
 .instrucciones {
-    width: min(100%, 480px);
+    width: min(100%, 520px);
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
     padding: 28px;
     border: 1px solid var(--border);
     border-radius: 14px;
@@ -255,6 +303,44 @@ onUnmounted(() => {
     text-transform: uppercase;
 }
 
+.clasificacion {
+    margin-top: 20px;
+}
+
+.clasificacion h3 {
+    margin: 0 0 10px;
+    color: var(--accent);
+    font-size: 1rem;
+}
+
+.tabla-clasificacion {
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.tabla-clasificacion table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.tabla-clasificacion th,
+.tabla-clasificacion td {
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+.tabla-clasificacion th {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+}
+
+.tabla-clasificacion td:last-child,
+.tabla-clasificacion th:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
 .instrucciones ul {
     padding-left: 20px;
     line-height: 1.7;
@@ -275,6 +361,11 @@ onUnmounted(() => {
     font: inherit;
     font-weight: 600;
     cursor: pointer;
+}
+
+.boton-principal:disabled {
+    cursor: wait;
+    opacity: 0.6;
 }
 
 .boton-principal {

@@ -2,7 +2,13 @@ require('dotenv').config();
 
 const http = require('http');
 const { Server } = require('socket.io');
-const { obtenirOCrearUsuari } = require('./db');
+const {
+    obtenirOCrearUsuari,
+    guardarMejorPuntuacion,
+    registrarVictoria,
+    obtenirClasificacion,
+    obtenirClassificacions
+} = require('./db');
 const { randomUUID } = require('crypto');
 const { createCallSignaling } = require('./callSignaling');
 
@@ -28,6 +34,7 @@ const io = new Server(server, {
 const PORT = process.env.PORT || 3000;
 let usuaris = new Map();
 let partidasJuegos = new Map();
+let survivorInicios = new Map();
 const turnUrls = (process.env.TURN_URLS || '')
     .split(',')
     .map((url) => url.trim())
@@ -42,6 +49,74 @@ io.on('connection', (socket) => {
     callSignaling.register(socket);
 
     console.log('Cliente conectado:', socket.id);
+
+    socket.on('survivor:iniciar', () => {
+        if (!usuaris.has(socket.id)) {
+            return;
+        }
+
+        survivorInicios.set(socket.id, Date.now());
+    });
+
+    socket.on('survivor:terminar', async () => {
+        const usuario = usuaris.get(socket.id);
+        const inicio = survivorInicios.get(socket.id);
+
+        if (!usuario || inicio === undefined) {
+            return;
+        }
+
+        survivorInicios.delete(socket.id);
+        const puntuacion = Math.max(0, Date.now() - inicio);
+
+        try {
+            await guardarMejorPuntuacion(usuario.dbId, 'spaceship', puntuacion);
+        } catch (error) {
+            console.error('Error al guardar la puntuación de Survivor:', error);
+            socket.emit('survivor:resultado', {
+                correcte: false,
+                missatge: 'No se pudo guardar la puntuación'
+            });
+            return;
+        }
+
+        try {
+            const clasificacion = await obtenirClasificacion('spaceship');
+            socket.emit('survivor:resultado', {
+                correcte: true,
+                puntuacion,
+                clasificacion
+            });
+        } catch (error) {
+            console.error('Error al cargar la clasificación de Survivor:', error);
+            socket.emit('survivor:resultado', {
+                correcte: true,
+                puntuacion,
+                clasificacion: [],
+                missatgeClasificacion: 'No se pudo cargar la clasificación'
+            });
+        }
+    });
+
+    socket.on('clasificaciones:solicitar', async () => {
+        if (!usuaris.has(socket.id)) {
+            return;
+        }
+
+        try {
+            const clasificaciones = await obtenirClassificacions();
+            socket.emit('clasificaciones:resultado', {
+                correcte: true,
+                clasificaciones
+            });
+        } catch (error) {
+            console.error('Error al cargar las clasificaciones:', error);
+            socket.emit('clasificaciones:resultado', {
+                correcte: false,
+                missatge: 'No se pudieron cargar las clasificaciones'
+            });
+        }
+    });
 
     socket.on('juego:crear', (data) => {
         if (!usuaris.has(socket.id)) {
@@ -172,7 +247,7 @@ io.on('connection', (socket) => {
     });
 
     // Recibir un disparo de un jugador
-    socket.on('juego:disparar', (data) => {
+    socket.on('juego:disparar', async (data) => {
         let partida = partidasJuegos.get(data.idPartida);
 
         if (!partida) return;
@@ -237,16 +312,23 @@ io.on('connection', (socket) => {
 
             // Comprobar si el jugador ha hundido los tres barcos
             if (partida.barcosHundidos[socket.id].length === 3) {
-
-                socket.emit('juego:finalizada', {
-                    ganador: socket.id
-                });
-
-                io.to(rival).emit('juego:finalizada', {
-                    ganador: socket.id
-                });
-
                 partida.terminada = true;
+                let victoriaGuardada = false;
+
+                try {
+                    await registrarVictoria(usuaris.get(socket.id).dbId, 'battleship');
+                    victoriaGuardada = true;
+                } catch (error) {
+                    console.error('Error al guardar la victoria de Batalla Naval:', error);
+                }
+
+                const resultado = {
+                    ganador: socket.id,
+                    victoriaGuardada
+                };
+
+                socket.emit('juego:finalizada', resultado);
+                io.to(rival).emit('juego:finalizada', resultado);
             }
         }
 
@@ -483,6 +565,7 @@ io.on('connection', (socket) => {
         });
 
         callSignaling.disconnect(socket.id);
+        survivorInicios.delete(socket.id);
         usuaris.delete(socket.id);
     });
 
