@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS scores (
   score_value BIGINT NOT NULL,
   played_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_scores_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  CONSTRAINT fk_scores_game FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+  CONSTRAINT fk_scores_game FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE,
+  CONSTRAINT uq_scores_user_game UNIQUE (user_id, game_id)
 );
 
 CREATE INDEX idx_scores_game_value ON scores (game_id, score_value);

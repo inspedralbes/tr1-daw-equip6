@@ -11,6 +11,7 @@ import { useRoomStore } from './stores/room';
 import './assets/theme.css';
 import ChatPanel from './components/ChatPanel.vue';
 import { useChatStore } from './stores/chat';
+import { formatearTiempo } from './utils/formatoPuntuaciones.js';
 
 
 // Stores de Pinia
@@ -43,14 +44,64 @@ const accesoBatallaNavalConfirmado = ref(false);
 // Zona donde está George
 // Zona donde estoy (la usa el cuadro verde/gris del panel)
 const zonaActiva = ref(null);
+const mostrarPanelClasificacion = ref(false);
+const clasificaciones = ref([]);
+const cargandoClasificaciones = ref(false);
+const errorClasificaciones = ref('');
+
+function normalizarNombre(nombre) {
+    return String(nombre || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+}
+
+function esZonaClasificacion(nombre) {
+    const nombreNormalizado = normalizarNombre(nombre);
+    return nombreNormalizado === 'classificacion' || nombreNormalizado === 'classificacio';
+}
 
 // Comprobar si estoy dentro de la zona de Batalla Naval
 const dentroBatallaNaval = computed(() => {
     return zonaActiva.value?.nomJoc === 'Batalla Naval';
 });
+const dentroZonaClasificacion = computed(() => (
+    esZonaClasificacion(zonaActiva.value?.nom)
+));
 const mostrarPanelBatallaNaval = computed(() => {
     return dentroBatallaNaval.value && accesoBatallaNavalConfirmado.value;
 });
+
+function abrirPanelClasificacion() {
+    if (!dentroZonaClasificacion.value) {
+        return;
+    }
+
+    mostrarPanelClasificacion.value = true;
+    cargandoClasificaciones.value = true;
+    errorClasificaciones.value = '';
+    socket.emit('clasificaciones:solicitar');
+}
+
+function recibirClasificaciones(respuesta) {
+    cargandoClasificaciones.value = false;
+
+    if (!respuesta.correcte) {
+        errorClasificaciones.value = respuesta.missatge;
+        clasificaciones.value = [];
+        return;
+    }
+
+    clasificaciones.value = respuesta.clasificaciones || [];
+}
+
+function formatearPuntuacion(juego, puntuacion) {
+    const valor = Number(puntuacion);
+    return juego === 'spaceship'
+        ? formatearTiempo(valor, true)
+        : valor.toLocaleString('es-ES');
+}
 
 // Phaser avisa de que el mapa ha cargado: guardamos las zonas en el store
 function mapaCarregat(elements) {
@@ -60,26 +111,65 @@ function mapaCarregat(elements) {
 // Phaser avisa de que he cambiado de zona
 function canviZona(zona) {
     zonaActiva.value = zona;
-    room.setZonaActual(zona);    
+    room.setZonaActual(zona);
     room.canviarZonaJugador(socket.id, zona ? zona.nom : null);
-    socket.emit('jugador:zona', { zona: zona ? zona.nom : null });
+
+    socket.emit('jugador:zona', {
+        zona: zona ? zona.nom : null
+    });
+
+    const nomZona = normalizarNombre(zona?.nom);
+    const nomJoc = normalizarNombre(zona?.nomJoc);
+
+    let estado = 'disponible';
+
+    if (nomZona === 'sala de reunions' || nomZona === 'sala de reuniones') {
+        estado = 'videollamada';
+    } else if (
+        nomJoc === 'survivor' ||
+        nomZona === 'survivor' ||
+        nomJoc === 'batalla naval' ||
+        nomZona === 'batalla naval'
+    ) {
+        estado = 'jugando';
+    }
+
+    // Actualizar mi estado en la barra lateral
+    const miJugador = jugadores.value.find(j => j.id === socket.id);
+
+    if (miJugador) {
+        miJugador.estado = estado;
+    }
+
+    // Actualizar el estado en Phaser
+    socket.emit('jugador:estado', estado);
+
+    accesoBatallaNavalConfirmado.value = false;
+    mostrarPanelClasificacion.value = false;
 
     if (!zona) {
-        accesoBatallaNavalConfirmado.value = false;
         entradaPendiente.value = null;
         return;
     }
 
-    const nomZona = zona.nom?.trim().toLowerCase();
-    const nomJoc = zona.nomJoc?.trim().toLowerCase();
-    accesoBatallaNavalConfirmado.value = false;
-
-    if (nomJoc === 'batalla naval' || nomZona === 'batalla naval') {
-        entradaPendiente.value = { pantalla: 'batalla-naval', nombre: 'Batalla Naval' };
+    if (esZonaClasificacion(nomZona)) {
+        entradaPendiente.value = null;
+        abrirPanelClasificacion();
+    } else if (nomJoc === 'batalla naval' || nomZona === 'batalla naval') {
+        entradaPendiente.value = {
+            pantalla: 'batalla-naval',
+            nombre: 'Batalla Naval'
+        };
     } else if (nomJoc === 'survivor' || nomZona === 'survivor') {
-        entradaPendiente.value = { pantalla: 'survivor', nombre: 'Survivor' };
+        entradaPendiente.value = {
+            pantalla: 'survivor',
+            nombre: 'Survivor'
+        };
     } else if (nomZona === 'sala de reunions' || nomZona === 'sala de reuniones') {
-        entradaPendiente.value = { pantalla: 'webrtc', nombre: 'Sala de reuniones' };
+        entradaPendiente.value = {
+            pantalla: 'webrtc',
+            nombre: 'Sala de reuniones'
+        };
     } else {
         entradaPendiente.value = null;
     }
@@ -184,15 +274,23 @@ onMounted(() => {
         room.eliminarJugador(data.id);
     });
 
-    // Cambios de zona
+    // Cambios de zona y estado de los jugadores
     socket.on('jugador:zona', (data) => {
         room.canviarZonaJugador(data.id, data.zona);
+
+        const jugador = jugadores.value.find(j => j.id === data.id);
+
+        if (jugador) {
+            jugador.estado = data.estado;
+        }
     });
 
     // Mensajes del chat
     socket.on('chat:mensaje', (missatge) => {
         chat.afegirMissatge(missatge);
     });
+
+    socket.on('clasificaciones:resultado', recibirClasificaciones);
 });
 
 // Se ejecuta al pulsar el botón del login
@@ -205,6 +303,23 @@ function entrar(dades) {
         color: dades.color
     });
 }
+
+// Abandonar el espacio y volver al login
+function sortir() {
+    socket.disconnect();
+
+    user.reset();
+    room.reset();
+    chat.reset();
+
+    zonaActiva.value = null;
+    mensaje.value = '';
+    dadesPendents = null;
+    mostrarMenu.value = true; // vuelve al login
+
+    socket.connect();         // reconecta para poder volver a entrar
+}
+
 // Invitar a un jugador
 function invitarJugador(idJugador) {
     jugadorPendiente.value = idJugador;
@@ -232,11 +347,16 @@ function salirAlLobby() {
     mostrarBatalla.value = false;
     mostrarSurvivor.value = false;
     mostrarWebRTC.value = false;
+    mostrarPanelClasificacion.value = false;
     entradaPendiente.value = null;
     zonaActiva.value = null;
     room.setZonaActual(null);
     room.canviarZonaJugador(socket.id, null);
     socket.emit('jugador:zona', { zona: null });
+    
+    const miJugador = jugadores.value.find(j => j.id === socket.id);
+    if (miJugador) miJugador.estado = 'disponible';
+    socket.emit('jugador:estado', 'disponible');
 }
 
 // Limpiar listener
@@ -252,6 +372,7 @@ onUnmounted(() => {
     socket.off('juego:iniciado');
     socket.off('jugador:zona');
     socket.off('chat:mensaje');
+    socket.off('clasificaciones:resultado', recibirClasificaciones);
 });
 </script>
 
@@ -311,10 +432,18 @@ onUnmounted(() => {
             <!-- Mapa de Phaser -->
             <section class="juego">
 
-                <h2>
-                    Bienvenido,
-                    <span class="nombre">{{ user.nom }}</span>
-                </h2>
+                <div class="cabecera">
+                    <!-- Mensaje bienvenida-->
+                    <h2>
+                        Bienvenido,
+                        <span class="nombre">{{ user.nom }}</span>
+                    </h2>
+
+                    <!-- Botón para salir -->
+                    <button class="btn-sortir" @click="sortir">
+                        Abandonar Pixel Plaza
+                    </button>
+                </div>
 
                 <PhaserCanvas
                     :nom="user.nom"
@@ -324,6 +453,11 @@ onUnmounted(() => {
                 />
 
             </section>
+
+            <!-- Chat general-->
+            <aside class="panel chat-lateral">
+                <ChatPanel :meu-id="socket.id" @enviar="enviarMissatge" />
+            </aside>
 
             <!-- Panel de información -->
             <aside class="panel">
@@ -357,12 +491,36 @@ onUnmounted(() => {
                     </p>
                 </div>
 
+                <button
+                    v-if="dentroZonaClasificacion && !mostrarPanelClasificacion"
+                    type="button"
+                    class="boton-abrir-clasificacion"
+                    @click="abrirPanelClasificacion"
+                >
+                    Ver clasificación
+                </button>
+
                 <!-- JUGADORES CONECTADOS -->
                 <h3>Jugadores conectados</h3>
 
                 <ul>
                     <li v-for="jugador in jugadores" :key="jugador.id">
+                        <span
+                            class="estado-circulo"
+                            :class="jugador.estado || 'disponible'"
+                        ></span>
+
                         {{ jugador.nom }}
+
+                        <small>
+                            {{
+                                jugador.estado === 'videollamada'
+                                    ? 'En videollamada'
+                                    : jugador.estado === 'jugando'
+                                        ? 'Jugando'
+                                        : 'Disponible'
+                            }}
+                        </small>
                     </li>
                 </ul>
 
@@ -409,9 +567,6 @@ onUnmounted(() => {
                     </ul>
                 </div>
 
-                <!-- CHAT GENERAL -->
-                <ChatPanel :meu-id="socket.id" @enviar="enviarMissatge" />
-
                 <!-- CONTROLES -->
                 <p class="controles">
                     Controls: WASD o Fletxes per moure's.
@@ -420,6 +575,82 @@ onUnmounted(() => {
             </aside>
         </div>
     </main>
+    <div
+        v-if="mostrarPanelClasificacion"
+        class="fondo-entrada"
+        @click.self="mostrarPanelClasificacion = false"
+    >
+        <section
+            class="ventana-invitaciones ventana-clasificacion"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-clasificacion"
+        >
+            <header class="cabecera-clasificacion">
+                <h3 id="titulo-clasificacion">Clasificaciones</h3>
+                <button
+                    type="button"
+                    class="boton-cerrar-clasificacion"
+                    aria-label="Cerrar clasificación"
+                    @click="mostrarPanelClasificacion = false"
+                >
+                    ×
+                </button>
+            </header>
+
+            <p v-if="cargandoClasificaciones" role="status">
+                Cargando clasificaciones...
+            </p>
+            <p v-else-if="errorClasificaciones" role="alert">
+                {{ errorClasificaciones }}
+            </p>
+            <div v-else-if="clasificaciones.length">
+                <details
+                    v-for="(juego, indice) in clasificaciones"
+                    :key="juego.slug"
+                    class="seccion-clasificacion"
+                    :open="indice === 0"
+                >
+                    <summary>{{ juego.name }}</summary>
+                    <p v-if="juego.puntuaciones.length === 0" class="sin-puntuaciones">
+                        Todavía no hay puntuaciones para este juego.
+                    </p>
+                    <div v-else class="tabla-lobby">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">#</th>
+                                    <th scope="col">Jugador</th>
+                                    <th scope="col">
+                                        {{
+                                            juego.slug === 'spaceship'
+                                                ? 'Tiempo'
+                                                : juego.slug === 'battleship'
+                                                    ? 'Victorias'
+                                                    : 'Puntos'
+                                        }}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="(puntuacion, posicion) in juego.puntuaciones"
+                                    :key="`${juego.slug}-${puntuacion.username}`"
+                                >
+                                    <td>{{ posicion + 1 }}</td>
+                                    <td>{{ puntuacion.username }}</td>
+                                    <td class="valor-puntuacion">
+                                        {{ formatearPuntuacion(juego.slug, puntuacion.score_value) }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
+            <p v-else>No hay juegos disponibles.</p>
+        </section>
+    </div>
     <div
         v-if="entradaPendiente"
         class="fondo-entrada"
@@ -478,13 +709,16 @@ onUnmounted(() => {
     min-width: 300px;
 }
 .juego h2 {
-    margin: 0 0 14px;
+    margin: 0;
     font-size: 1.1rem;
     color: var(--text-dim);
 }
 .nombre {
     color: var(--accent);
     text-shadow: var(--glow);
+}
+.chat-lateral {
+    width: 300px;
 }
 .panel {
     width: 280px;
@@ -692,6 +926,80 @@ onUnmounted(() => {
     margin-top: 20px;
 }
 
+.ventana-clasificacion {
+    width: min(100%, 720px);
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    text-align: left;
+}
+
+.cabecera-clasificacion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.ventana-invitaciones .boton-cerrar-clasificacion {
+    padding: 2px 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+}
+
+.boton-abrir-clasificacion {
+    width: 100%;
+    margin: 0 0 16px;
+}
+
+.seccion-clasificacion {
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.seccion-clasificacion summary {
+    display: flex;
+    padding: 14px 16px;
+    color: var(--accent);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.sin-puntuaciones {
+    padding: 0 16px;
+    color: var(--text-dim);
+}
+
+.tabla-lobby {
+    max-height: 320px;
+    overflow: auto;
+    padding: 0 16px 12px;
+}
+
+.tabla-lobby table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.tabla-lobby th,
+.tabla-lobby td {
+    padding: 9px 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+.tabla-lobby th {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+}
+
+.tabla-lobby .valor-puntuacion {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
 .botones-entrada button {
     padding: 9px 16px;
     color: var(--bg);
@@ -711,5 +1019,51 @@ onUnmounted(() => {
 .botones-entrada button:focus-visible {
     outline: 3px solid white;
     outline-offset: 3px;
+}
+.estado-circulo {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 6px;
+}
+
+.estado-circulo.disponible {
+    background: #22c55e;
+}
+
+.estado-circulo.videollamada {
+    background: #3b82f6;
+}
+
+.estado-circulo.jugando {
+    background: #f97316;
+}
+
+.panel li small {
+    display: block;
+    margin-left: 18px;
+    color: var(--text-dim);
+}
+.cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.btn-sortir {
+    padding: 8px 14px;
+    background: transparent;
+    color: #ef4444;
+    border: 1px solid #ef4444;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+.btn-sortir:hover {
+    background: #ef4444;
+    color: var(--bg);
 }
 </style>

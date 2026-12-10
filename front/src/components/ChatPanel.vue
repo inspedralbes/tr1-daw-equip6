@@ -84,7 +84,7 @@ function formatHora(ms) {
 
 <style scoped>
 .chat {
-  margin-top: 20px;
+  margin-top: 0;
 }
 
 .chat h3 {
@@ -97,7 +97,7 @@ function formatHora(ms) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  height: 180px;
+  height: 420px;
   margin: 0 0 10px;
   padding: 0;
   overflow-y: auto;
