@@ -309,12 +309,6 @@ io.on('connection', (socket) => {
     }
 
     socket.on('User', async (data) => {
-        console.log('DATA COMPLETO:', data);
-        console.log('DATA.ROOM:', data.room);
-        console.log('TIPO DATA:', typeof data);
-        console.log('TIPO DATA.ROOM:', typeof data.room);
-        console.log('CONTENIDO DATA.ROOM:', data.room);
-console.log('PROPIEDADES DATA.ROOM:', Object.keys(data.room || {}));
         let roomElegida = String(data.room || 'mapa:1').trim();
         if (!roomElegida) roomElegida = 'mapa:1';
 
@@ -376,8 +370,6 @@ console.log('PROPIEDADES DATA.ROOM:', Object.keys(data.room || {}));
             rooms.push(roomElegida);
         }
 
-        console.log('Room guardada:', roomElegida);
-        console.log('Rooms actuales:', rooms);
         socket.join(roomElegida);
 
         // Guardar usuario en memoria
@@ -440,8 +432,7 @@ console.log('PROPIEDADES DATA.ROOM:', Object.keys(data.room || {}));
     });
 
     socket.on('rooms:listar', () => {
-        console.log('Contenido de rooms:', rooms);
-        console.log('Tipo del primer elemento:', typeof rooms[0]);
+       
         const lista = rooms.map((nombreRoom) => ({
             nombre: nombreRoom,
             cantidad: contarJugadoresEnRoom(nombreRoom)
