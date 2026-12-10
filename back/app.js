@@ -39,18 +39,17 @@ const callSignaling = createCallSignaling(io, usuaris, {
     credentialTtlSeconds: Number(process.env.TURN_CREDENTIAL_TTL_SECONDS || 3600)
 });
 
-function contarJugadoresEnRoom(room) {
-    if (!room) return 0;
+function contarJugadoresEnRoom(nombreRoom) {
+    let cantidad = 0;
 
-    let total = 0;
     for (const usuario of usuaris.values()) {
-        if (usuario.room === room) {
-            total++;
+        if (usuario.room === nombreRoom) {
+            cantidad++;
         }
     }
-    return total;
-}
 
+    return cantidad;
+}
 io.on('connection', (socket) => {
     callSignaling.register(socket);
 
@@ -310,7 +309,12 @@ io.on('connection', (socket) => {
     }
 
     socket.on('User', async (data) => {
-
+        console.log('DATA COMPLETO:', data);
+        console.log('DATA.ROOM:', data.room);
+        console.log('TIPO DATA:', typeof data);
+        console.log('TIPO DATA.ROOM:', typeof data.room);
+        console.log('CONTENIDO DATA.ROOM:', data.room);
+console.log('PROPIEDADES DATA.ROOM:', Object.keys(data.room || {}));
         let roomElegida = String(data.room || 'mapa:1').trim();
         if (!roomElegida) roomElegida = 'mapa:1';
 
@@ -371,6 +375,9 @@ io.on('connection', (socket) => {
         if (!rooms.includes(roomElegida)) {
             rooms.push(roomElegida);
         }
+
+        console.log('Room guardada:', roomElegida);
+        console.log('Rooms actuales:', rooms);
         socket.join(roomElegida);
 
         // Guardar usuario en memoria
@@ -410,12 +417,13 @@ io.on('connection', (socket) => {
     socket.on('jugadores:solicitar', () => {
         const miUsuario = usuaris.get(socket.id);
         if (!miUsuario) return;
-        let jugadores = [];
 
-        for (let [id, usuario] of usuaris) {
-            if (id !== socket.id && usuario.room == miUsuario.room) {
+        const jugadores = [];
+
+        for (const [id, usuario] of usuaris) {
+            if (id !== socket.id && usuario.room === miUsuario.room) {
                 jugadores.push({
-                    id: id,
+                    id,
                     nom: usuario.nom,
                     color: usuario.color,
                     estado: usuario.estado,
@@ -428,13 +436,12 @@ io.on('connection', (socket) => {
             }
         }
 
-        socket.emit('jugadores:actuals', {
-            jugadores: jugadores
-        });
-
+        socket.emit('jugadores:actuals', { jugadores });
     });
 
     socket.on('rooms:listar', () => {
+        console.log('Contenido de rooms:', rooms);
+        console.log('Tipo del primer elemento:', typeof rooms[0]);
         const lista = rooms.map((nombreRoom) => ({
             nombre: nombreRoom,
             cantidad: contarJugadoresEnRoom(nombreRoom)

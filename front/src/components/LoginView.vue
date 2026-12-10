@@ -1,3 +1,4 @@
+
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { socket } from '../services/socket.js';
@@ -10,8 +11,8 @@ const props = defineProps({
 const nom = ref('');
 const color = ref('#00e5ff');
 
-const modo = ref('unirse'); // 'unirse' | 'crear'
-const roomsDisponibles = ref([]); // [{ nombre: 'mapa:1', cantidad: 2 }]
+const modo = ref('unirse');
+const roomsDisponibles = ref([]);
 const roomSeleccionada = ref('');
 const nuevaRoom = ref('');
 
@@ -26,19 +27,38 @@ const puedeConfirmar = computed(() => {
   return Boolean(nom.value.trim()) && Boolean(roomFinal.value);
 });
 
+// Recibir y procesar las salas del servidor
 function actualizarListaRooms(lista) {
-  roomsDisponibles.value = Array.isArray(lista) ? lista : [];
+  console.log('Rooms recibidas:', lista);
 
-  if (!roomSeleccionada.value && roomsDisponibles.value.length > 0) {
-    roomSeleccionada.value = roomsDisponibles.value[0].nombre;
+  if (!Array.isArray(lista)) {
+    roomsDisponibles.value = [];
+    return;
   }
 
-  const sigueExistiendo = roomsDisponibles.value.some(
-    (r) => r.nombre === roomSeleccionada.value
-  );
-  if (!sigueExistiendo) {
-    roomSeleccionada.value = roomsDisponibles.value[0]?.nombre || '';
+  roomsDisponibles.value = lista
+    .map((room) => {
+      // Comprobar que sea un objeto
+      if (!room || typeof room !== 'object') return null;
+
+      return {
+        nombre: typeof room.nombre === 'string'
+          ? room.nombre.trim()
+          : '',
+        cantidad: Number(room.cantidad) || 0
+      };
+    })
+    .filter(room => room.nombre !== '');
+
+  // Seleccionar la primera sala si no hay ninguna seleccionada
+  if (!roomsDisponibles.value.some(
+    room => room.nombre === roomSeleccionada.value
+  )) {
+    roomSeleccionada.value =
+      roomsDisponibles.value[0]?.nombre || '';
   }
+
+  console.log('Rooms procesadas:', roomsDisponibles.value);
 }
 
 function pedirRooms() {
@@ -47,6 +67,7 @@ function pedirRooms() {
 
 function cambiarModo(nuevoModo) {
   modo.value = nuevoModo;
+
   if (nuevoModo === 'unirse') {
     pedirRooms();
   }
@@ -55,6 +76,7 @@ function cambiarModo(nuevoModo) {
 function confirmar() {
   const nomNet = nom.value.trim();
   const roomNet = roomFinal.value;
+
   if (!nomNet || !roomNet) return;
 
   emit('confirmar', {
@@ -67,13 +89,10 @@ function confirmar() {
 onMounted(() => {
   socket.on('rooms:lista', actualizarListaRooms);
 
-  // Si el socket ya está conectado, pedir rooms; si aún no, pedir al conectar
   if (socket.connected) {
-    socket.emit('rooms:listar');
+    pedirRooms();
   } else {
-    socket.once('connect', () => {
-      socket.emit('rooms:listar');
-    });
+    socket.once('connect', pedirRooms);
   }
 });
 
@@ -81,6 +100,7 @@ onUnmounted(() => {
   socket.off('rooms:lista', actualizarListaRooms);
 });
 </script>
+
 <template>
   <div class="pantalla">
     <form class="content" @submit.prevent="confirmar">
@@ -102,6 +122,7 @@ onUnmounted(() => {
         >
           Unirse a sala
         </button>
+
         <button
           type="button"
           class="modo-btn"
@@ -112,11 +133,16 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <!-- Modo: Unirse a una room existente -->
+      <!-- Unirse a una room existente -->
       <div v-if="modo === 'unirse'" class="bloque-rooms">
         <div class="cabecera-rooms">
           <span>Salas disponibles</span>
-          <button type="button" class="btn-refrescar" @click="pedirRooms">
+
+          <button
+            type="button"
+            class="btn-refrescar"
+            @click="pedirRooms"
+          >
             Actualizar
           </button>
         </div>
@@ -131,8 +157,10 @@ onUnmounted(() => {
             @click="roomSeleccionada = room.nombre"
           >
             <span class="room-nombre">{{ room.nombre }}</span>
+
             <span class="room-cantidad">
-              {{ room.cantidad }} {{ room.cantidad === 1 ? 'persona' : 'personas' }}
+              {{ room.cantidad }}
+              {{ room.cantidad === 1 ? 'persona' : 'personas' }}
             </span>
           </button>
         </div>
@@ -142,7 +170,7 @@ onUnmounted(() => {
         </p>
       </div>
 
-      <!-- Modo: Crear una room nueva -->
+      <!-- Crear una room nueva -->
       <div v-else class="bloque-rooms">
         <input
           type="text"
@@ -156,7 +184,11 @@ onUnmounted(() => {
         {{ props.mensaje }}
       </p>
 
-      <button type="submit" class="btn-confirmar" :disabled="!puedeConfirmar">
+      <button
+        type="submit"
+        class="btn-confirmar"
+        :disabled="!puedeConfirmar"
+      >
         {{ modo === 'crear' ? 'Crear y entrar' : 'Unirse y entrar' }}
       </button>
     </form>

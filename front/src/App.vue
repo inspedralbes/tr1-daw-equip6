@@ -238,16 +238,15 @@ onMounted(() => {
 
 // Se ejecuta al pulsar el botón del login
 function entrar(dades) {
-    dadesPendents = dades; // guardamos los datos mientras esperamos al servidor
+    dadesPendents = dades;
     mensaje.value = '';
 
     socket.emit('User', {
         nom: dades.nom,
         color: dades.color,
-        room: dades
+        room: dades.room
     });
 }
-
 // Abandonar el espacio y volver al login
 function sortir() {
     socket.disconnect();
