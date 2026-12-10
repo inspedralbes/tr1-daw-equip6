@@ -491,15 +491,6 @@ onUnmounted(() => {
                     </p>
                 </div>
 
-                <button
-                    v-if="dentroZonaClasificacion && !mostrarPanelClasificacion"
-                    type="button"
-                    class="boton-abrir-clasificacion"
-                    @click="abrirPanelClasificacion"
-                >
-                    Ver clasificación
-                </button>
-
                 <!-- JUGADORES CONECTADOS -->
                 <h3>Jugadores conectados</h3>
 
@@ -946,11 +937,6 @@ onUnmounted(() => {
     border: 1px solid var(--border);
     background: transparent;
     color: var(--text);
-}
-
-.boton-abrir-clasificacion {
-    width: 100%;
-    margin: 0 0 16px;
 }
 
 .seccion-clasificacion {
