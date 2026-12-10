@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import LoginView from './components/LoginView.vue';
 import PhaserCanvas from './components/PhaserCanvas.vue';
-import BatallaNaval from './components/BatallaNaval.vue'
+import BatallaNaval from './components/BatallaNaval.vue';
 import SurvivorView from './components/SurvivorView.vue';
 import WebRTCLab from './components/WebRTCLab.vue';
 import { socket } from './services/socket.js';
@@ -37,6 +37,7 @@ const elementsMapa = ref([]);
 // Lista de jugadores
 const jugadores = ref([]);
 const idPartida = ref('');
+const idOponente = ref('');
 const jugadorPendiente = ref(null);
 const invitacionRecibida = ref(null);
 const accesoBatallaNavalConfirmado = ref(false);
@@ -207,88 +208,98 @@ function handleSocketConnectError(error) {
         mensaje.value = `No se pudo conectar al servidor${error?.message ? `: ${error.message}` : '.'}`;
     }
 }
+function handleUserResposta(respuesta) {
+    if (respuesta.correcte) {
+        user.setUsuari(dadesPendents);
+        mostrarMenu.value = false;
+        mensaje.value = '';
+        socket.emit('jugadores:solicitar');
+    } else {
+        mensaje.value = respuesta.missatge;
+    }
+}
 
+// Lista de jugadores
+function handleJugadoresActuals(data) {
+    jugadores.value = data.jugadores;
+
+    room.setJugadors(data.jugadores);
+    room.afegirJugador({
+        id: socket.id,
+        nom: user.nom,
+        color: user.color,
+        zona: room.zonaActual
+    });
+}
+// Crear partida e invitar
+function handleJuegoCreado(data) {
+    idPartida.value = data.id;
+
+    socket.emit('juego:invitar', {
+        idPartida: data.id,
+        idJugador: jugadorPendiente.value
+    });
+
+    jugadorPendiente.value = null;
+}
+// Recibir invitación
+function handleJuegoInvitacion(data) {
+    invitacionRecibida.value = data;
+}
+// Comenzar partida
+function handleJuegoIniciado(data) {
+    idPartida.value = data.idPartida;
+    idOponente.value = data.idOponente;
+    invitacionRecibida.value = null;
+    mostrarBatalla.value = true;
+}
+// Cuando entra un jugador
+function handleUsuarioEntrar(jugador) {
+    socket.emit('jugadores:solicitar');
+    room.afegirJugador({ ...jugador, zona: null });
+}
+// Cuando sale un jugador
+function handleUsuarioSalir(data) {
+    socket.emit('jugadores:solicitar');
+    room.eliminarJugador(data.id);
+}
+// Cambios de zona y estado de los jugadores
+function handleJugadorZona(data) {
+    room.canviarZonaJugador(data.id, data.zona);
+
+    const jugador = jugadores.value.find(j => j.id === data.id);
+
+    if (jugador) {
+        jugador.estado = data.estado;
+    }
+}
+// Mensajes del chat
+function handleChatMensaje(missatge) {
+    chat.afegirMissatge(missatge);
+}
 // Al arrancar: conectar y dejar escuchando los eventos
 onMounted(() => {
     socket.on('connect', handleSocketConnect);
     socket.on('connect_error', handleSocketConnectError);
     socket.connect();
 
-    socket.on('UserResposta', (respuesta) => {
-        if (respuesta.correcte) {
-            user.setUsuari(dadesPendents);
-            mostrarMenu.value = false;
-            mensaje.value = '';
-            socket.emit('jugadores:solicitar');
-        } else {
-            mensaje.value = respuesta.missatge;
-        }
-    });
+    socket.on('UserResposta', handleUserResposta);
 
-    // Lista de jugadores
-    socket.on('jugadores:actuals', (data) => {
-        jugadores.value = data.jugadores;
+    socket.on('jugadores:actuals', handleJugadoresActuals);
 
-        room.setJugadors(data.jugadores);
-        room.afegirJugador({
-            id: socket.id,
-            nom: user.nom,
-            color: user.color,
-            zona: room.zonaActual
-        });
-    });
+    socket.on('juego:creado', handleJuegoCreado);
 
-    // Crear partida e invitar
-    socket.on('juego:creado', (data) => {
-        idPartida.value = data.id;
+    socket.on('juego:invitacion', handleJuegoInvitacion);
 
-        socket.emit('juego:invitar', {
-            idPartida: data.id,
-            idJugador: jugadorPendiente.value
-        });
+    socket.on('juego:iniciado', handleJuegoIniciado);
 
-        jugadorPendiente.value = null;
-    });
+    socket.on('usuario:entrar', handleUsuarioEntrar);
 
-    // Recibir invitación
-    socket.on('juego:invitacion', (data) => {
-        invitacionRecibida.value = data;
-    });
+    socket.on('usuario:salir', handleUsuarioSalir);
 
-    // Comenzar partida
-    socket.on('juego:iniciado', (data) => {
-        idPartida.value = data.idPartida;
-        invitacionRecibida.value = null;
-        mostrarBatalla.value = true;
-    });
+    socket.on('jugador:zona', handleJugadorZona);
 
-    // Cuando entra un jugador
-    socket.on('usuario:entrar', (jugador) => {
-        socket.emit('jugadores:solicitar');
-        room.afegirJugador({ ...jugador, zona: null });
-    });
-
-    // Cuando sale un jugador
-    socket.on('usuario:salir', (data) => {
-        socket.emit('jugadores:solicitar');
-        room.eliminarJugador(data.id);
-    });
-
-    // Cambios de zona y estado de los jugadores
-    socket.on('jugador:zona', (data) => {
-        room.canviarZonaJugador(data.id, data.zona);
-
-        const jugador = jugadores.value.find(j => j.id === data.id);
-
-        if (jugador) {
-            jugador.estado = data.estado;
-        }
-    });
-
-    // Mensajes del chat
-    socket.on('chat:mensaje', (missatge) => {
-        chat.afegirMissatge(missatge);
-    });
+    socket.on('chat:mensaje', handleChatMensaje);
 
     socket.on('clasificaciones:resultado', recibirClasificaciones);
 });
@@ -330,9 +341,6 @@ function invitarJugador(idJugador) {
 }
 // Aceptar invitación
 function aceptarInvitacion() {
-    console.log('Aceptando invitación:', invitacionRecibida.value);
-    console.log('Socket conectado:', socket.connected);
-
     socket.emit('juego:aceptar', {
         idPartida: invitacionRecibida.value.idPartida
     });
@@ -363,15 +371,15 @@ function salirAlLobby() {
 onUnmounted(() => {
     socket.off('connect', handleSocketConnect);
     socket.off('connect_error', handleSocketConnectError);
-    socket.off('UserResposta');
-    socket.off('jugadores:actuals');
-    socket.off('usuario:entrar');
-    socket.off('usuario:salir');
-    socket.off('juego:creado');
-    socket.off('juego:invitacion');
-    socket.off('juego:iniciado');
-    socket.off('jugador:zona');
-    socket.off('chat:mensaje');
+    socket.off('UserResposta', handleUserResposta);
+    socket.off('jugadores:actuals', handleJugadoresActuals);
+    socket.off('usuario:entrar', handleUsuarioEntrar);
+    socket.off('usuario:salir', handleUsuarioSalir);
+    socket.off('juego:creado', handleJuegoCreado);
+    socket.off('juego:invitacion', handleJuegoInvitacion);
+    socket.off('juego:iniciado', handleJuegoIniciado);
+    socket.off('jugador:zona', handleJugadorZona);
+    socket.off('chat:mensaje', handleChatMensaje);
     socket.off('clasificaciones:resultado', recibirClasificaciones);
 });
 </script>
@@ -387,6 +395,7 @@ onUnmounted(() => {
     <BatallaNaval 
         v-else-if="mostrarBatalla"
         :id-partida="idPartida"
+        :id-oponente="idOponente"
         @volver="salirAlLobby"
     />
 

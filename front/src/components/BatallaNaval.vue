@@ -1,10 +1,10 @@
 <script setup>
     import { ref, onUnmounted } from 'vue';
     import { socket } from '../services/socket.js'
+    import BattleCall from './BattleCall.vue';
 
     const emit = defineEmits(['volver']);
-    const props = defineProps(['idPartida']);
-
+    const props = defineProps(['idPartida', 'idOponente']);
     const casillasSeleccionadas = ref([]);
     const mensajeBarco = ref('');
     const barcosColocados = ref(0);
@@ -208,6 +208,7 @@
 <main class="batalla">
     <!-- CABECERA -->
     <header class="cabecera">
+
         <div class="icono">⚓</div>
 
         <div>
@@ -243,49 +244,51 @@
     </section>
 
     <!-- TABLEROS -->
-    <section class="tableros">
+    <BattleCall :opponent-id="props.idOponente">
+        <section class="tableros">
 
-        <div class="panel-tablero">
-            <h3>🚢 TU TABLERO</h3>
+            <div class="panel-tablero">
+                <h3>🚢 TU TABLERO</h3>
 
-            <div class="tablero">
-                <div
-                    v-for="numero in 100"
-                    :key="numero"
-                    class="casilla"
-                    :class="{ 
-                        seleccionada: casillasSeleccionadas.includes(numero), 
-                        barco: esBarco(numero),
-                        impacto: impactosRecibidos.includes(numero),
-                        fallo: fallosRecibidos.includes(numero)
-                    }"
-                    @click="seleccionarCasilla(numero)"
-                ></div>
+                <div class="tablero">
+                    <div
+                        v-for="numero in 100"
+                        :key="numero"
+                        class="casilla"
+                        :class="{ 
+                            seleccionada: casillasSeleccionadas.includes(numero), 
+                            barco: esBarco(numero),
+                            impacto: impactosRecibidos.includes(numero),
+                            fallo: fallosRecibidos.includes(numero)
+                        }"
+                        @click="seleccionarCasilla(numero)"
+                    ></div>
+                </div>
+
+                <p class="descripcion">Aquí colocarás tus barcos</p>
             </div>
 
-            <p class="descripcion">Aquí colocarás tus barcos</p>
-        </div>
+            <div class="panel-tablero">
+                <h3>🎯 TABLERO ENEMIGO</h3>
 
-        <div class="panel-tablero">
-            <h3>🎯 TABLERO ENEMIGO</h3>
+                <div class="tablero">
+                    <div
+                        v-for="numero in 100"
+                        :key="numero"
+                        class="casilla"
+                        :class="{ 
+                            impacto: impactos.includes(numero),
+                            fallo: fallos.includes(numero)                        
+                        }"
+                        @click="disparar(numero)"
+                    ></div>
+                </div>
 
-            <div class="tablero">
-                <div
-                    v-for="numero in 100"
-                    :key="numero"
-                    class="casilla"
-                    :class="{ 
-                        impacto: impactos.includes(numero),
-                        fallo: fallos.includes(numero)                        
-                    }"
-                    @click="disparar(numero)"
-                ></div>
+                <p class="descripcion">Aquí lanzarás tus bombas</p>
             </div>
 
-            <p class="descripcion">Aquí lanzarás tus bombas</p>
-        </div>
-
-    </section>
+        </section>
+    </BattleCall>
 
     <!-- PARTE INFERIOR -->
     <section class="parte-inferior">
@@ -437,8 +440,8 @@
 .tableros {
     display: flex;
     justify-content: center;
-    gap: 40px;
-    flex-wrap: wrap;
+    gap: 20px;
+    flex-wrap: nowrap;
 }
 
 .panel-tablero {
@@ -587,10 +590,6 @@
 
     .estado-partida {
         margin-left: 0;
-    }
-
-    .tableros {
-        gap: 20px;
     }
 
     .tablero {
