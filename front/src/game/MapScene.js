@@ -249,6 +249,30 @@ export class MapScene extends Phaser.Scene {
         )
         .setStrokeStyle(2, 0x8be36b, 1)
         .setVisible(false);
+        
+        // Indicador de la tecla
+
+        this.teclaIndicador = this.add.container(0, 0);
+
+        const fondoTecla = this.add.rectangle(
+            0, 0, 26, 26, 0x1e293b, 1
+        ).setStrokeStyle(2, 0x8be36b, 1);
+
+        const textoTecla = this.add.text(
+            0, 0, 'F',
+            {
+                fontSize: '15px',
+                fontStyle: 'bold',
+                color: '#ffffff'
+            }
+        ).setOrigin(0.5);
+
+        this.teclaIndicador.add([
+            fondoTecla,
+            textoTecla
+        ]);
+
+        this.teclaIndicador.setVisible(false);
 
         this.jugadorCercano = null;
         this.menuProximidad = null;
@@ -518,9 +542,17 @@ export class MapScene extends Phaser.Scene {
                 jugadorMasCercano.y + 18
             );
 
+            this.teclaIndicador.setPosition(
+                jugadorMasCercano.x,
+                jugadorMasCercano.y - 55
+            );
+
+            this.teclaIndicador.setVisible(true);
+
             this.indicadorProximidad.setVisible(true);
         } else {
             this.indicadorProximidad.setVisible(false);
+            this.teclaIndicador.setVisible(false);
         }
 
         // Si no hay nadie cerca, ocultar el menú
@@ -592,6 +624,24 @@ export class MapScene extends Phaser.Scene {
             );
 
             this.menuProximidad.nombreTexto = nombre;
+            fondoVideollamada.setInteractive({ useHandCursor: true });
+            videollamada.setInteractive({ useHandCursor: true });
+
+            fondoVideollamada.on('pointerdown', () => {
+                if (!this.jugadorCercano) return;
+
+                this.game.events.emit('solicitar-videollamada', {
+                    destinatarioId: this.jugadorCercano.id
+                });
+            });
+
+            videollamada.on('pointerdown', () => {
+                if (!this.jugadorCercano) return;
+
+                this.game.events.emit('solicitar-videollamada', {
+                    destinatarioId: this.jugadorCercano.id
+                });
+            });
         }
 
         // Actualizar el menú junto al jugador

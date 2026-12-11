@@ -2,7 +2,12 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import Phaser from 'phaser';
 import { MapScene } from '../game/MapScene';
-const emit = defineEmits(['mapa-carregat', 'canvi-zona', 'posicio-jugador']);
+const emit = defineEmits([
+    'mapa-carregat',
+    'canvi-zona',
+    'posicio-jugador',
+    'solicitar-videollamada'
+]);
 
 const props = defineProps({
     nom: String,
@@ -51,6 +56,10 @@ onMounted(() => {
 
     game.events.on('posicio-jugador', (posicion) => {
         emit('posicio-jugador', posicion);
+    });
+
+    game.events.on('solicitar-videollamada', (datos) => {
+        emit('solicitar-videollamada', datos);
     });
 });
 
