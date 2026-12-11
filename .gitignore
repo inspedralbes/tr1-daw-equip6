@@ -8,3 +8,6 @@ front/certbot-work/
 .env.development
 .env.production
 .env.coturn
+.env
+.env.*
+back/.env*
