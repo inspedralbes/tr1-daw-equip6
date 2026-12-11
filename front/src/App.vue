@@ -25,6 +25,8 @@ const mostrarMenu = ref(true);
 const mostrarBatalla = ref(false);
 const mostrarSurvivor = ref(false);
 const mostrarWebRTC = ref(false);
+const invitacionLlamada = ref(null);
+const llamadaPendiente = ref(null);
 const mensaje = ref('');
 const entradaPendiente = ref(null);
 
@@ -246,6 +248,56 @@ function handleJuegoCreado(data) {
 function handleJuegoInvitacion(data) {
     invitacionRecibida.value = data;
 }
+function handleLlamadaInvitacion(data) {
+    invitacionLlamada.value = data;
+}
+
+function handleLlamadaEstado(data) {
+    if (llamadaPendiente.value) {
+        llamadaPendiente.value.llamadaId = data.llamadaId;
+    }
+}
+function handleLlamadaRespuesta(data) {
+    if (data.aceptada) {
+        llamadaPendiente.value.llamadaId = data.llamadaId;
+        llamadaPendiente.value.aceptada = true;
+
+        mostrarWebRTC.value = true;
+    } else {
+        llamadaPendiente.value = null;
+    }
+}
+function aceptarLlamada() {
+    const invitacion = invitacionLlamada.value;
+
+    if (!invitacion) return;
+
+    socket.emit('llamada:responder', {
+        llamadaId: invitacion.llamadaId,
+        aceptada: true
+    });
+
+    llamadaPendiente.value = {
+        llamadaId: invitacion.llamadaId,
+        opponentId: invitacion.remitenteId,
+        role: 'callee'
+    };
+
+    invitacionLlamada.value = null;
+    mostrarWebRTC.value = true;
+}
+function rechazarLlamada() {
+    const invitacion = invitacionLlamada.value;
+
+    if (!invitacion) return;
+
+    socket.emit('llamada:responder', {
+        llamadaId: invitacion.llamadaId,
+        aceptada: false
+    });
+
+    invitacionLlamada.value = null;
+}
 // Comenzar partida
 function handleJuegoIniciado(data) {
     idPartida.value = data.idPartida;
@@ -302,6 +354,12 @@ onMounted(() => {
     socket.on('chat:mensaje', handleChatMensaje);
 
     socket.on('clasificaciones:resultado', recibirClasificaciones);
+
+    socket.on('llamada:invitacion', handleLlamadaInvitacion);
+
+    socket.on('llamada:estado', handleLlamadaEstado);
+
+    socket.on('llamada:responder', handleLlamadaRespuesta);
 });
 
 // Se ejecuta al pulsar el botón del login
@@ -337,6 +395,17 @@ function invitarJugador(idJugador) {
 
     socket.emit('juego:crear', {
         tipo: 'batalla-naval'
+    });
+}
+
+// Solicitar una videollamada a otro jugador
+function solicitarVideollamada(datos) {
+    llamadaPendiente.value = {
+        opponentId: datos.destinatarioId,
+        role: 'caller'
+    };
+    socket.emit('llamada:solicitar', {
+        destinatarioId: datos.destinatarioId
     });
 }
 // Aceptar invitación
@@ -381,6 +450,9 @@ onUnmounted(() => {
     socket.off('jugador:zona', handleJugadorZona);
     socket.off('chat:mensaje', handleChatMensaje);
     socket.off('clasificaciones:resultado', recibirClasificaciones);
+    socket.off('llamada:invitacion', handleLlamadaInvitacion);
+    socket.off('llamada:estado', handleLlamadaEstado);
+    socket.off('llamada:responder', handleLlamadaRespuesta);
 });
 </script>
 
@@ -409,6 +481,9 @@ onUnmounted(() => {
         :session-name="user.nom"
         reuse-session
         @salir="salirAlLobby"
+        :call-id="llamadaPendiente?.llamadaId"
+        :opponent-id="llamadaPendiente?.opponentId"
+        :call-role="llamadaPendiente?.role"
     />
 
     <!-- PANTALLA 2: MAPA -->
@@ -459,6 +534,7 @@ onUnmounted(() => {
                     :color="user.color"
                     @mapa-carregat="mapaCarregat"
                     @canvi-zona="canviZona"
+                    @solicitar-videollamada="solicitarVideollamada"
                 />
 
             </section>
@@ -687,6 +763,21 @@ onUnmounted(() => {
         <div class="botones-invitacion">
             <button @click="aceptarInvitacion">Aceptar</button>
             <button @click="rechazarInvitacion">Rechazar</button>
+        </div>
+    </div>
+        <!-- VENTANA DE INVITACIÓN DE VIDEOLLAMADA -->
+    <div v-if="invitacionLlamada" class="fondo-invitacion"></div>
+
+    <div v-if="invitacionLlamada" class="invitacion">
+        <h3>📹 Videollamada entrante</h3>
+
+        <p>
+            {{ invitacionLlamada.nombreRemitente }} quiere hacer una videollamada contigo.
+        </p>
+
+        <div class="botones-invitacion">
+            <button @click="aceptarLlamada">Aceptar</button>
+            <button @click="rechazarLlamada">Rechazar</button>
         </div>
     </div>
 </template>

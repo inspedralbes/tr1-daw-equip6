@@ -5,7 +5,10 @@ import { socket } from '../services/socket.js';
 // Props y evento que conectan esta pantalla con el resto de la aplicación.
 const props = defineProps({
   sessionName: { type: String, default: '' },
-  reuseSession: { type: Boolean, default: false }
+  reuseSession: { type: Boolean, default: false },
+  callId: { type: String, default: '' },
+  opponentId: { type: String, default: '' },
+  callRole: { type: String, default: '' }
 });
 const emit = defineEmits(['salir']);
 
@@ -51,6 +54,7 @@ let peerConnection = null;
 let activeCallId = null;
 let activePeerId = null;
 let pendingCandidates = [];
+let pendingOffer = null;
 let turnIceServers = [];
 
 // Añade o actualiza un jugador y lo selecciona si aún no hay destinatario.
@@ -136,6 +140,10 @@ async function createOffer() {
 // Procesa la oferta recibida y devuelve una respuesta WebRTC.
 async function handleOffer(data) {
   if (data.llamadaId !== activeCallId || !callActive.value || peerConnection) return;
+  if (!mediaStream.value) {
+    pendingOffer = data;
+    return;
+  }
   try {
     peerConnection = makePeerConnection(activeCallId);
     await peerConnection.setRemoteDescription(data.oferta);
@@ -223,7 +231,12 @@ function handleCallResponse(response) {
     finishCall(false, 'Invitación rechazada.');
     return;
   }
+
   callStatus.value = 'Conectando…';
+
+  // Si la llamada viene del mapa, esperamos al botón Conectar.
+  if (props.callRole === 'caller') return;
+
   createOffer();
 }
 
@@ -292,6 +305,15 @@ function startCall() {
   callStatus.value = 'Llamando…';
   errorMessage.value = '';
   sendSignal('llamada:solicitar', { destinatarioId: activePeerId });
+}
+
+// Inicia la conexión de una llamada que viene del mapa.
+async function conectarLlamada() {
+  if (!mediaStream.value || !callActive.value || peerConnection) return;
+
+  if (props.callRole === 'caller') {
+    await createOffer();
+  }
 }
 
 // Cierra la conexión y borra los datos temporales de la llamada.
@@ -371,10 +393,6 @@ async function toggleMedia(kind) {
     return;
   }
 
-  if (callActive.value) {
-    errorMessage.value = 'Activa este dispositivo antes de iniciar la llamada.';
-    return;
-  }
   if (!navigator.mediaDevices?.getUserMedia) {
     errorMessage.value = 'Este navegador no permite acceder a los dispositivos.';
     return;
@@ -395,6 +413,11 @@ async function toggleMedia(kind) {
     videoElement.value.srcObject = mediaStream.value;
     if (kind === 'video') cameraEnabled.value = true;
     if (kind === 'audio') microphoneEnabled.value = true;
+    if (pendingOffer && props.callRole === 'callee') {
+      const offer = pendingOffer;
+      pendingOffer = null;
+      await handleOffer(offer);
+    }
   } catch (error) {
     const messages = {
       NotAllowedError: 'Permite el acceso al dispositivo para continuar.',
@@ -485,6 +508,14 @@ onMounted(() => {
     savedName = props.sessionName;
     userName.value = props.sessionName;
     registered.value = Boolean(props.sessionName);
+  }
+    // Recuperar una llamada iniciada desde el mapa.
+  if (props.callId && props.opponentId) {
+    activeCallId = props.callId;
+    activePeerId = props.opponentId;
+    selectedPeerId.value = props.opponentId;
+    callActive.value = true;
+    callStatus.value = 'Preparando videollamada…';
   }
   socketConnected.value = socket.connected;
   if (socket.connected) handleSocketConnect();
@@ -606,6 +637,15 @@ onBeforeUnmount(() => {
             </button>
             <button type="button" @click="rejectInvitation">Rechazar</button>
           </section>
+          <button
+            v-if="props.callId && props.callRole === 'caller' && callActive"
+            class="call-button"
+            type="button"
+            :disabled="!mediaStream"
+            @click="conectarLlamada"
+          >
+            Conectar videollamada
+          </button>
           <button v-if="!callActive && !incomingInvitation" class="call-button icon-button" type="button"
             :disabled="!canStartCall" aria-label="Iniciar llamada" title="Iniciar llamada" @click="startCall">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -760,12 +800,15 @@ h1 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+  width: 100%;
+  min-width: 0;
 }
 
 .video-frame {
   position: relative;
   display: grid;
   min-height: 250px;
+  min-width: 0;
   overflow: hidden;
   place-items: center;
   border: 1px solid rgba(138, 160, 192, 0.2);
@@ -839,8 +882,10 @@ video {
 /* Botones de cámara, micrófono y llamada */
 .controls {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 20px;
+  width: 100%;
 }
 
 .control-group {
@@ -1018,7 +1063,7 @@ video {
 }
 
 /* Ajustes para pantallas pequeñas */
-@media (max-width: 560px) {
+@media (max-width: 960px) {
   .lab {
     padding: 28px 16px;
   }
