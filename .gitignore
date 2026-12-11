@@ -7,3 +7,4 @@ front/certs/
 front/certbot-work/
 .env.development
 .env.production
+.env.coturn
