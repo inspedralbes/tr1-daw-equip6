@@ -6,7 +6,8 @@ const emit = defineEmits([
     'mapa-carregat',
     'canvi-zona',
     'posicio-jugador',
-    'solicitar-videollamada'
+    'solicitar-videollamada',
+    'solicitar-ranking-jugador'
 ]);
 
 const props = defineProps({
@@ -60,6 +61,10 @@ onMounted(() => {
 
     game.events.on('solicitar-videollamada', (datos) => {
         emit('solicitar-videollamada', datos);
+    });
+
+    game.events.on('solicitar-ranking-jugador', (datos) => {
+        emit('solicitar-ranking-jugador', datos);
     });
 });
 

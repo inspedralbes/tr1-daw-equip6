@@ -627,6 +627,25 @@ export class MapScene extends Phaser.Scene {
             fondoVideollamada.setInteractive({ useHandCursor: true });
             videollamada.setInteractive({ useHandCursor: true });
 
+            fondoRanking.setInteractive({ useHandCursor: true });
+            ranking.setInteractive({ useHandCursor: true });
+
+            fondoRanking.on('pointerdown', () => {
+                if (!this.jugadorCercano) return;
+
+                this.game.events.emit('solicitar-ranking-jugador', {
+                    nom: this.jugadorCercano.nom
+                });
+            });
+
+            ranking.on('pointerdown', () => {
+                if (!this.jugadorCercano) return;
+
+                this.game.events.emit('solicitar-ranking-jugador', {
+                    nom: this.jugadorCercano.nom
+                });
+            });
+
             fondoVideollamada.on('pointerdown', () => {
                 if (!this.jugadorCercano) return;
 
