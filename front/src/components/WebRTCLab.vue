@@ -32,6 +32,7 @@ const callActive = ref(false);
 const incomingInvitation = ref(null);
 const players = ref([]);
 const selectedPeerId = ref('');
+const screenSharing = ref(false);
 
 // Solo se puede llamar si la sesión está lista y no hay otra llamada activa.
 const canStartCall = computed(() => {
@@ -310,6 +311,55 @@ function finishCall(notifyPeer = true, status = 'Sin llamada') {
   callStatus.value = status;
 }
 
+
+// Comparte la pantalla cuando no se dispone de cámara.
+async function startScreenShare() {
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    errorMessage.value = 'Tu navegador no permite compartir pantalla.';
+    return;
+  }
+
+  busy.value = true;
+  errorMessage.value = '';
+
+  try {
+    const screenStream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: false
+    });
+
+    const screenTrack = screenStream.getVideoTracks()[0];
+
+    if (!mediaStream.value) {
+      mediaStream.value = new MediaStream();
+    }
+
+    mediaStream.value.addTrack(screenTrack);
+    videoElement.value.srcObject = mediaStream.value;
+
+    screenSharing.value = true;
+
+    // Si el usuario detiene la compartición desde el navegador.
+    screenTrack.onended = () => {
+      mediaStream.value?.removeTrack(screenTrack);
+      screenSharing.value = false;
+
+      if (mediaStream.value?.getTracks().length === 0) {
+        mediaStream.value = null;
+        videoElement.value.srcObject = null;
+      } else {
+        videoElement.value.srcObject = mediaStream.value;
+      }
+    };
+
+  } catch (error) {
+    errorMessage.value = 'No se pudo compartir la pantalla.';
+  } finally {
+    busy.value = false;
+  }
+}
+
+
 // Dispositivos
 // Alterna una pista existente o solicita permiso para activar el dispositivo.
 async function toggleMedia(kind) {
@@ -367,6 +417,7 @@ function stopPreview(notifyPeer = true) {
   if (videoElement.value) videoElement.value.srcObject = null;
   cameraEnabled.value = false;
   microphoneEnabled.value = false;
+  screenSharing.value = false;
 }
 
 // Sustituye la lista de jugadores por la recibida del servidor.
@@ -459,13 +510,8 @@ onBeforeUnmount(() => {
           <h1 id="page-title">Videollamada</h1>
           <p class="subtitle">TURN se usará si falla la conexión directa.</p>
         </div>
-        <button
-          v-if="props.reuseSession"
-          class="back-button"
-          type="button"
-          :disabled="callActive || Boolean(incomingInvitation)"
-          @click="emit('salir')"
-        >
+        <button v-if="props.reuseSession" class="back-button" type="button"
+          :disabled="callActive || Boolean(incomingInvitation)" @click="emit('salir')">
           Volver al lobby
         </button>
       </header>
@@ -482,19 +528,18 @@ onBeforeUnmount(() => {
         <div class="video-grid">
           <div class="video-frame">
             <video ref="videoElement" autoplay playsinline muted></video>
-            <div v-if="!cameraEnabled" class="empty-state">Sin vídeo</div>
-            <span v-if="mediaStream && !cameraEnabled" class="camera-off">
-              Cámara desactivada
+            <div v-if="!cameraEnabled && !screenSharing" class="empty-state">
+              Sin vídeo
+            </div>
+
+            <span v-if="screenSharing" class="camera-off">
+              Compartiendo pantalla
             </span>
+
             <span class="video-label">Tú</span>
           </div>
           <div class="video-frame">
-            <video
-              ref="remoteVideoElement"
-              autoplay
-              playsinline
-              v-show="remoteStream"
-            ></video>
+            <video ref="remoteVideoElement" autoplay playsinline v-show="remoteStream"></video>
             <div v-if="!remoteStream" class="empty-state">Sin vídeo</div>
             <span class="video-label">Jugador</span>
           </div>
@@ -503,34 +548,23 @@ onBeforeUnmount(() => {
         <!-- Botones para activar o silenciar el micrófono y la cámara. -->
         <div class="controls">
           <div class="control-group">
-            <button
-              class="control-button icon-button"
-              :class="{ inactive: !microphoneEnabled }"
-              type="button"
-              :disabled="busy"
-              :aria-pressed="microphoneEnabled"
+            <button class="control-button icon-button" :class="{ inactive: !microphoneEnabled }" type="button"
+              :disabled="busy" :aria-pressed="microphoneEnabled"
               :aria-label="microphoneEnabled ? 'Silenciar micrófono' : 'Activar micrófono'"
-              :title="microphoneEnabled ? 'Silenciar micrófono' : 'Activar micrófono'"
-              @click="toggleMedia('audio')"
-            >
+              :title="microphoneEnabled ? 'Silenciar micrófono' : 'Activar micrófono'" @click="toggleMedia('audio')">
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-3.07A7 7 0 0 0 19 11h-2Z" />
+                <path
+                  d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-3.07A7 7 0 0 0 19 11h-2Z" />
                 <path v-if="!microphoneEnabled" d="m4 4 16 16" class="icon-slash" />
               </svg>
             </button>
             <span>Micrófono</span>
           </div>
           <div class="control-group">
-            <button
-              class="control-button icon-button"
-              :class="{ inactive: !cameraEnabled }"
-              type="button"
-              :disabled="busy"
-              :aria-pressed="cameraEnabled"
+            <button class="control-button icon-button" :class="{ inactive: !cameraEnabled }" type="button"
+              :disabled="busy" :aria-pressed="cameraEnabled"
               :aria-label="cameraEnabled ? 'Apagar cámara' : 'Activar cámara'"
-              :title="cameraEnabled ? 'Apagar cámara' : 'Activar cámara'"
-              @click="toggleMedia('video')"
-            >
+              :title="cameraEnabled ? 'Apagar cámara' : 'Activar cámara'" @click="toggleMedia('video')">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3" y="6" width="12" height="12" rx="2" />
                 <path d="m15 10 6-3v10l-6-3Z" />
@@ -539,6 +573,14 @@ onBeforeUnmount(() => {
             </button>
             <span>Cámara</span>
           </div>
+
+          <div class="control-group" v-if="!cameraEnabled && !screenSharing">
+            <button class="control-button" type="button" :disabled="busy" @click="startScreenShare">
+              Compartir pantalla
+            </button>
+            <span>Alternativa a la cámara</span>
+          </div>
+          
         </div>
 
         <!-- Selector de destinatario, invitaciones entrantes e inicio/final de llamada. -->
@@ -564,29 +606,18 @@ onBeforeUnmount(() => {
             </button>
             <button type="button" @click="rejectInvitation">Rechazar</button>
           </section>
-          <button
-            v-if="!callActive && !incomingInvitation"
-            class="call-button icon-button"
-            type="button"
-            :disabled="!canStartCall"
-            aria-label="Iniciar llamada"
-            title="Iniciar llamada"
-            @click="startCall"
-          >
+          <button v-if="!callActive && !incomingInvitation" class="call-button icon-button" type="button"
+            :disabled="!canStartCall" aria-label="Iniciar llamada" title="Iniciar llamada" @click="startCall">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.56 3.58.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.46.56 3.58a1 1 0 0 1-.25 1.01l-2.19 2.2Z" />
+              <path
+                d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.56 3.58.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.46.56 3.58a1 1 0 0 1-.25 1.01l-2.19 2.2Z" />
             </svg>
           </button>
-          <button
-            v-else-if="callActive"
-            class="end-call-button icon-button"
-            type="button"
-            aria-label="Colgar"
-            title="Colgar"
-            @click="finishCall()"
-          >
+          <button v-else-if="callActive" class="end-call-button icon-button" type="button" aria-label="Colgar"
+            title="Colgar" @click="finishCall()">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.56 3.58.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.46.56 3.58a1 1 0 0 1-.25 1.01l-2.19 2.2Z" />
+              <path
+                d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.56 3.58.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.46.56 3.58a1 1 0 0 1-.25 1.01l-2.19 2.2Z" />
             </svg>
           </button>
           <p class="call-status" aria-live="polite">{{ callStatus }}</p>

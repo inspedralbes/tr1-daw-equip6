@@ -46,6 +46,11 @@ export class MapScene extends Phaser.Scene {
             key: 'mapa_plaza'
         });
 
+        // Cámara y límites del mundo
+        this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
+        this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
+        this.cameras.main.setRoundPixels(true); // evita líneas entre tiles al hacer scroll
+
         // Guardar las zonas del mapa
         this.zones = [];
 
@@ -225,6 +230,9 @@ export class MapScene extends Phaser.Scene {
             this.teclaF = this.input.keyboard.addKey(
                 Phaser.Input.Keyboard.KeyCodes.F
             );
+            // La cámara sigue a tu avatar
+            this.cameras.main.startFollow(this.avatar, true, 0.1, 0.1);
+            this.cameras.main.centerOn(this.avatar.x, this.avatar.y); // empieza ya centrada, sin deslizarse desde la esquina
 
         } else {
             console.error('No se ha encontrado el spawn de George');
@@ -290,6 +298,8 @@ export class MapScene extends Phaser.Scene {
     }
 
     crearJugador(jugador) {
+        if (this.jugadores.has(jugador.id)) return;   // ya existe, no lo dupliques
+
         if (jugador.x === null || jugador.y === null) {
             return;
         }
