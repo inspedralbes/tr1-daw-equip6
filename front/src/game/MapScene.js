@@ -222,6 +222,10 @@ export class MapScene extends Phaser.Scene {
                 'W,A,S,D'
             );
 
+            this.teclaF = this.input.keyboard.addKey(
+                Phaser.Input.Keyboard.KeyCodes.F
+            );
+
         } else {
             console.error('No se ha encontrado el spawn de George');
         }
@@ -230,6 +234,18 @@ export class MapScene extends Phaser.Scene {
         this.zonaActual = null;
 
         this.jugadores = new Map();
+
+        // Indicador del jugador cercano
+        this.indicadorProximidad = this.add.ellipse(
+            0, 0, 42, 18, 0x8be36b, 0.25
+        )
+        .setStrokeStyle(2, 0x8be36b, 1)
+        .setVisible(false);
+
+        this.jugadorCercano = null;
+        this.menuProximidad = null;
+        
+        this.menuAbierto = false;
 
         this.ultimoEnvio = 0;
 
@@ -458,6 +474,129 @@ export class MapScene extends Phaser.Scene {
         return resultat;
     }
 
+    comprovarProximitat() {
+
+        let jugadorMasCercano = null;
+        let distanciaMinima = 30;
+
+        this.jugadores.forEach((jugador, id) => {
+
+            const distancia = Phaser.Math.Distance.Between(
+                this.avatar.x,
+                this.avatar.y,
+                jugador.personaje.x,
+                jugador.personaje.y
+            );
+
+            if (distancia < distanciaMinima) {
+                distanciaMinima = distancia;
+
+                jugadorMasCercano = {
+                    id,
+                    nom: jugador.nombre.text,
+                    x: jugador.personaje.x,
+                    y: jugador.personaje.y
+                };
+            }
+        });
+
+        this.jugadorCercano = jugadorMasCercano;
+
+        if (jugadorMasCercano) {
+            this.indicadorProximidad.setPosition(
+                jugadorMasCercano.x,
+                jugadorMasCercano.y + 18
+            );
+
+            this.indicadorProximidad.setVisible(true);
+        } else {
+            this.indicadorProximidad.setVisible(false);
+        }
+
+        // Si no hay nadie cerca, ocultar el menú
+        if (!jugadorMasCercano) {
+            this.menuAbierto = false;
+
+            if (this.menuProximidad) {
+                this.menuProximidad.setVisible(false);
+            }
+
+            return;
+        }
+
+        // Crear el menú si todavía no existe
+        if (!this.menuProximidad) {
+
+            const fondo = this.add.rectangle(
+                0, 0, 180, 90, 0x1e293b, 0.97
+            ).setStrokeStyle(2, 0x00e5ff, 1);
+
+            const nombre = this.add.text(
+                0, -30, '',
+                {
+                    fontSize: '13px',
+                    fontStyle: 'bold',
+                    color: '#00e5ff'
+                }
+            ).setOrigin(0.5);
+
+            const separador = this.add.rectangle(
+                0, -15, 150, 1, 0x64748b, 0.6
+            );
+
+            const fondoVideollamada = this.add.rectangle(
+                0, 3, 160, 25, 0x334155, 1
+            );
+
+            const videollamada = this.add.text(
+                0, 3, '◉  Videollamada',
+                {
+                    fontSize: '12px',
+                    color: '#ffffff'
+                }
+            ).setOrigin(0.5);
+
+            const fondoRanking = this.add.rectangle(
+                0, 31, 160, 22, 0x334155, 1
+            );
+
+            const ranking = this.add.text(
+                0, 31, '★  Ver ranking',
+                {
+                    fontSize: '12px',
+                    color: '#ffffff'
+                }
+            ).setOrigin(0.5);
+
+            this.menuProximidad = this.add.container(
+                0, 0,
+                [
+                    fondo,
+                    nombre,
+                    separador,
+                    fondoVideollamada,
+                    videollamada,
+                    fondoRanking,
+                    ranking
+                ]
+            );
+
+            this.menuProximidad.nombreTexto = nombre;
+        }
+
+        // Actualizar el menú junto al jugador
+        this.menuProximidad.setPosition(
+            jugadorMasCercano.x,
+            jugadorMasCercano.y - 65
+        );
+
+        this.menuProximidad.nombreTexto.setText(
+            jugadorMasCercano.nom
+        );
+
+        this.menuProximidad.setVisible(this.menuAbierto);
+    }
+
     comprovarZones() {
 
         // Posición de los pies de George
@@ -491,7 +630,6 @@ export class MapScene extends Phaser.Scene {
     }
 
     update() {
-
         // Si George no existe, no hacer nada
         if (!this.avatar) {
             return;
@@ -575,6 +713,13 @@ export class MapScene extends Phaser.Scene {
 
         // Comprobar si está dentro de una sala
         this.comprovarZones();
+
+        // Comprobar si hay jugadores cerca
+        this.comprovarProximitat();
+
+        if (Phaser.Input.Keyboard.JustDown(this.teclaF) && this.jugadorCercano) {
+            this.menuAbierto = !this.menuAbierto;
+        }
 
         let ahora = Date.now();
 
