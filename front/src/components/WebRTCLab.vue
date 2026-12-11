@@ -800,12 +800,15 @@ h1 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+  width: 100%;
+  min-width: 0;
 }
 
 .video-frame {
   position: relative;
   display: grid;
   min-height: 250px;
+  min-width: 0;
   overflow: hidden;
   place-items: center;
   border: 1px solid rgba(138, 160, 192, 0.2);
@@ -879,8 +882,10 @@ video {
 /* Botones de cámara, micrófono y llamada */
 .controls {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 20px;
+  width: 100%;
 }
 
 .control-group {
@@ -1058,7 +1063,7 @@ video {
 }
 
 /* Ajustes para pantallas pequeñas */
-@media (max-width: 560px) {
+@media (max-width: 960px) {
   .lab {
     padding: 28px 16px;
   }
