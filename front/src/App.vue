@@ -51,6 +51,11 @@ const mostrarPanelClasificacion = ref(false);
 const clasificaciones = ref([]);
 const cargandoClasificaciones = ref(false);
 const errorClasificaciones = ref('');
+const mostrarRankingJugador = ref(false);
+const rankingJugador = ref([]);
+const nombreJugadorRanking = ref('');
+const cargandoRankingJugador = ref(false);
+const errorRankingJugador = ref('');
 
 function normalizarNombre(nombre) {
     return String(nombre || '')
@@ -97,6 +102,30 @@ function recibirClasificaciones(respuesta) {
     }
 
     clasificaciones.value = respuesta.clasificaciones || [];
+}
+
+function solicitarRankingJugador(datos) {
+    nombreJugadorRanking.value = datos.nom;
+    rankingJugador.value = [];
+    mostrarRankingJugador.value = true;
+    cargandoRankingJugador.value = true;
+    errorRankingJugador.value = '';
+
+    socket.emit('jugador:clasificaciones:solicitar', {
+        nom: datos.nom
+    });
+}
+
+function recibirRankingJugador(respuesta) {
+    cargandoRankingJugador.value = false;
+
+    if (!respuesta.correcte) {
+        errorRankingJugador.value = respuesta.missatge;
+        rankingJugador.value = [];
+        return;
+    }
+
+    rankingJugador.value = respuesta.clasificaciones || [];
 }
 
 function formatearPuntuacion(juego, puntuacion) {
@@ -355,6 +384,8 @@ onMounted(() => {
 
     socket.on('clasificaciones:resultado', recibirClasificaciones);
 
+    socket.on('jugador:clasificaciones:resultado', recibirRankingJugador);
+
     socket.on('llamada:invitacion', handleLlamadaInvitacion);
 
     socket.on('llamada:estado', handleLlamadaEstado);
@@ -450,6 +481,7 @@ onUnmounted(() => {
     socket.off('jugador:zona', handleJugadorZona);
     socket.off('chat:mensaje', handleChatMensaje);
     socket.off('clasificaciones:resultado', recibirClasificaciones);
+    socket.off('jugador:clasificaciones:resultado', recibirRankingJugador);
     socket.off('llamada:invitacion', handleLlamadaInvitacion);
     socket.off('llamada:estado', handleLlamadaEstado);
     socket.off('llamada:responder', handleLlamadaRespuesta);
@@ -535,6 +567,7 @@ onUnmounted(() => {
                     @mapa-carregat="mapaCarregat"
                     @canvi-zona="canviZona"
                     @solicitar-videollamada="solicitarVideollamada"
+                    @solicitar-ranking-jugador="solicitarRankingJugador"
                 />
 
             </section>
@@ -725,6 +758,54 @@ onUnmounted(() => {
                 </details>
             </div>
             <p v-else>No hay juegos disponibles.</p>
+        </section>
+    </div>
+        <!-- RANKING DEL JUGADOR INSPECCIONADO -->
+    <div
+        v-if="mostrarRankingJugador"
+        class="fondo-entrada"
+        @click.self="mostrarRankingJugador = false"
+    >
+        <section class="ventana-invitaciones ventana-clasificacion">
+            <header class="cabecera-clasificacion">
+                <h3>Ranking de {{ nombreJugadorRanking }}</h3>
+                <button
+                    class="boton-cerrar-clasificacion"
+                    @click="mostrarRankingJugador = false"
+                >
+                    ×
+                </button>
+            </header>
+            <p v-if="cargandoRankingJugador" role="status">
+                Cargando puntuaciones...
+            </p>
+
+            <p v-else-if="errorRankingJugador" role="alert">
+                {{ errorRankingJugador }}
+            </p>
+
+            <div v-else-if="rankingJugador.length" class="tabla-lobby">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Juego</th>
+                            <th>Puntuación</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="juego in rankingJugador" :key="juego.slug">
+                            <td>{{ juego.name }}</td>
+                            <td class="valor-puntuacion">
+                                {{ formatearPuntuacion(juego.slug, juego.score_value) }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <p v-else>
+                Este jugador todavía no tiene puntuaciones registradas.
+            </p>
         </section>
     </div>
     <div

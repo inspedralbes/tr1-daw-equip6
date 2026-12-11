@@ -124,11 +124,28 @@ async function obtenirClassificacions() {
     return Array.from(classificacions.values());
 }
 
+async function obtenirClasificacionJugador(username) {
+    const [filas] = await pool.query(
+        `SELECT games.slug,
+                CASE WHEN games.slug = 'spaceship' THEN 'Survivor' ELSE games.name END AS name,
+                scores.score_value
+         FROM scores
+         JOIN users ON users.id = scores.user_id
+         JOIN games ON games.id = scores.game_id
+         WHERE users.username = ? AND games.slug <> 'survivor'
+         ORDER BY games.id ASC, scores.score_value DESC`,
+        [username]
+    );
+
+    return filas;
+}
+
 module.exports = {
     pool,
     obtenirOCrearUsuari,
     guardarMejorPuntuacion,
     registrarVictoria,
     obtenirClasificacion,
-    obtenirClassificacions
+    obtenirClassificacions,
+    obtenirClasificacionJugador
 };

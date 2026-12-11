@@ -7,7 +7,8 @@ const {
     guardarMejorPuntuacion,
     registrarVictoria,
     obtenirClasificacion,
-    obtenirClassificacions
+    obtenirClassificacions,
+    obtenirClasificacionJugador
 } = require('./db');
 const { randomUUID } = require('crypto');
 const { createCallSignaling } = require('./callSignaling');
@@ -128,6 +129,29 @@ io.on('connection', (socket) => {
             socket.emit('clasificaciones:resultado', {
                 correcte: false,
                 missatge: 'No se pudieron cargar las clasificaciones'
+            });
+        }
+    });
+    
+    socket.on('jugador:clasificaciones:solicitar', async (data) => {
+        if (!usuaris.has(socket.id)) {
+            return;
+        }
+
+        try {
+            const clasificaciones = await obtenirClasificacionJugador(data.nom);
+
+            socket.emit('jugador:clasificaciones:resultado', {
+                correcte: true,
+                nom: data.nom,
+                clasificaciones
+            });
+        } catch (error) {
+            console.error('Error al cargar las clasificaciones del jugador:', error);
+
+            socket.emit('jugador:clasificaciones:resultado', {
+                correcte: false,
+                missatge: 'No se pudieron cargar las clasificaciones del jugador'
             });
         }
     });
