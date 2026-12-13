@@ -175,7 +175,47 @@ Socket.IO transporta la señalización de la llamada. Una vez establecida la con
 
 ### Integración entre Vue y Phaser
 
-[Explicad qué mecanismo usaréis para comunicar Vue y Phaser, qué datos pasarán en cada dirección y qué parte gestionará Pinia.]
+### Integración entre Vue y Phaser
+
+La integración entre Vue 3 y Phaser 3 se realiza mediante un componente llamado `PhaserCanvas.vue`, que se encarga de crear y gestionar la instancia del juego dentro de la aplicación.
+
+Vue controla la interfaz y los diferentes componentes de la aplicación, mientras que Phaser se encarga de representar el mapa, gestionar los avatares, controlar el movimiento de los jugadores y detectar las zonas del escenario.
+
+**Comunicación de Vue hacia Phaser**
+
+Vue envía información a Phaser mediante `props` del componente `PhaserCanvas.vue`. Actualmente se le pasan los siguientes datos:
+
+- `nom`: nombre del usuario que ha iniciado sesión.
+- `color`: color elegido para el avatar.
+- `posicionInicial`: posición inicial del jugador, que el componente admite como propiedad opcional.
+
+Estos datos se utilizan al crear la escena `MapScene`, para configurar el avatar del usuario.
+
+**Comunicación de Phaser hacia Vue**
+
+Phaser utiliza eventos personalizados para comunicar a Vue información sobre lo que sucede en el mapa. Estos eventos se reciben en `PhaserCanvas.vue` y se transmiten al componente principal mediante eventos de Vue (`emit`).
+
+Los principales eventos son:
+
+- `mapa-carregat`: informa de que el mapa se ha cargado y envía los elementos detectados. Vue utiliza esta información para guardar las zonas en Pinia.
+- `canvi-zona`: informa de que el jugador ha entrado o salido de una zona. Vue actualiza la zona actual del usuario y decide qué panel o funcionalidad debe mostrar.
+- `posicio-jugador`: comunica la posición actual del avatar mediante sus coordenadas X e Y.
+
+**Comunicación con Socket.IO**
+
+Además de la comunicación entre Vue y Phaser, la escena `MapScene` utiliza Socket.IO directamente para enviar y recibir información de los jugadores.
+
+De esta manera, cuando un jugador se mueve, Phaser envía sus coordenadas al servidor y recibe las actualizaciones de posición de los demás jugadores para representarlos en el mapa en tiempo real.
+
+**Gestión del estado mediante Pinia**
+
+Pinia se utiliza para almacenar y compartir los datos que necesitan los diferentes componentes de Vue. El proyecto cuenta con tres stores principales:
+
+- `user`: almacena el nombre y el color del usuario conectado.
+- `room`: gestiona la lista de jugadores, las zonas del mapa, la zona actual y la ocupación de cada sala.
+- `chat`: almacena los mensajes del chat y permite que los componentes compartan su contenido.
+
+En resumen, Vue se encarga de la interfaz y de gestionar los datos de la aplicación, Phaser controla la parte visual e interactiva del mapa y Pinia mantiene el estado compartido entre los componentes. Socket.IO permite sincronizar los movimientos y estados de los jugadores entre los diferentes usuarios conectados.
 
 ## 4. Product Backlog
 
@@ -191,4 +231,6 @@ Socket.IO transporta la señalización de la llamada. Una vez establecida la con
 Proyecto en fase de desarrollo. Se está trabajando en la estructura inicial de la aplicación y en la integración de las tecnologías necesarias para conseguir el funcionamiento multijugador en tiempo real.
 
 **URL de producción**  
-Pendiente de despliegue.
+
+https://spacebar.daw.inspedralbes.cat/
+
