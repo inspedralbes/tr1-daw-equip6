@@ -180,14 +180,247 @@ Socket.IO transporta la señalización de la llamada. Una vez establecida la con
 
 ### Integración entre Vue y Phaser
 
-[Explicad qué mecanismo usaréis para comunicar Vue y Phaser, qué datos pasarán en cada dirección y qué parte gestionará Pinia.]
+La comunicación entre la capa de interfaz (Vue 3) y el motor gráfico (Phaser 3) se centraliza a través de **Pinia**, que actúa como única fuente de verdad (*single source of truth*) y puente reactivo entre ambos entornos:
 
-## 4. Product Backlog
+* **Gestión de Pinia (Estado global):** Almacena la sesión del jugador local (`miUsuarioId`, `nombre`, `color`), el diccionario de jugadores conectados en el lobby y sus coordenadas, el historial del chat, las tablas de clasificación, el estado de las videollamadas WebRTC y qué panel modal debe mostrarse en pantalla.
+* **De Phaser a Vue (Eventos del mundo 2D):** Cuando el avatar entra en una zona interactiva del mapa (zona de clasificación, zona de contacto o recuadro de un juego), la escena de Phaser actualiza una bandera de estado en el *store* de Pinia (o emite un evento a través de un *EventBus* ligero). Vue reacciona mostrando el panel desplegable correspondiente o cambiando de vista. Asimismo, al moverse el avatar local, Phaser envía las coordenadas periódicamente al servicio de Socket.IO.
+* **De Vue / Socket.IO a Phaser (Sincronización y controles):** El cliente de Socket.IO actualiza directamente los *stores* de Pinia al recibir eventos del servidor (`lobby:jugadorEntró`, `lobby:jugadorMovido`, `lobby:jugadorSalió`). La escena de Phaser observa estos cambios mediante suscripciones de Pinia (`store.$subscribe` o `watch` de Vue) para instanciar, interpolar el movimiento o eliminar los *sprites* de otros jugadores, así como para pausar la captura de teclado en Phaser mientras el usuario escribe en el chat.
 
-| Prioridad | Sprint | Historia de usuario |
-| --- | --- | --- |
-| 1 | [Sprint] | Como [rol], quiero [acción] para [objetivo]. |
-| 2 | [Sprint] | Como [rol], quiero [acción] para [objetivo]. |
+# Product Backlog — Pixel Plaza G6
+
+## Resumen General del Proyecto
+* **Nombre del proyecto:** Pixel Plaza G6
+* **Descripción:** Proyecto transversal de Pixel Plaza
+* **Metodología:** Scrum (Sprints 1, 2 y 3)
+* **Equipo (Product Owners / Desarrolladores):**
+  * `a25guerodmar@inspedralbes.cat`
+  * `a23pauvilsor@inspedralbes.cat`
+  * `a24marcarmon@inspedralbes.cat`
+  * `a25ramcarmor@inspedralbes.cat`
+
+---
+
+## Planificación de Sprints (Milestones)
+
+| Sprint | Fecha Inicio | Fecha Fin | Estado |
+| :--- | :---: | :---: | :---: |
+| **Sprint 1** | 2026-11-23 | 2026-11-30 | Cerrado |
+| **Sprint 2** | 2026-11-30 | 2026-12-07 | Cerrado |
+| **Sprint 3** | 2026-12-07 | 2026-12-14 | Cerrado |
+
+---
+
+## Historias de Usuario (User Stories) y Tareas
+
+### Sprint 1
+
+#### #1 - Identificador de usuario
+* **Descripción:** Como usuario, quiero acceder a una pantalla principal para entrar al espacio virtual.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 1 / 3
+* **Tareas:**
+  * `[#15]` Parte visual menú *(Closed)*
+
+#### #2 - Mapa de la plaza con Phaser
+* **Descripción:** Como usuario, quiero visualizar un mapa 2D mediante Phaser para disponer de un espacio virtual.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 3 / 5
+* **Tareas:**
+  * `[#16]` Diseño del mapa con Tiled *(Closed)*
+  * `[#17]` Implementación del mapa con Phaser *(Closed)*
+
+#### #3 - Avatar y movilidad
+* **Descripción:** Como usuario, quiero tener un avatar y poder moverlo mediante el teclado por el mapa.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 2 / 5
+* **Tareas:**
+  * `[#18]` Implementación de la movilidad del avatar *(Closed)*
+  * `[#19]` Detectar entrada y salida de zonas *(Closed)*
+
+#### #4 - Pinia
+* **Descripción:** Como desarrollador, quiero configurar Pinia para gestionar el estado global de la aplicación.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 0 / 8
+* **Tareas:**
+  * `[#43]` Implementación de Pinia *(Closed)*
+
+---
+
+### Sprint 2
+
+#### #5 - Socket.io para comunicación real entre usuarios
+* **Descripción:** Como desarrollador, quiero configurar Socket.IO para permitir la comunicación en tiempo real entre usuarios.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Front):** 8
+* **Tareas:**
+  * `[#33]` Mediante socket ver los demás usuarios *(Closed)*
+
+#### #7 - Chat general
+* **Descripción:** Como usuario, quiero disponer de un chat para comunicarme mediante mensajes de texto con otros usuarios.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Front):** 5
+* **Tareas:**
+  * `[#62]` Crear `chatStore` en Pinia *(Closed)*
+  * `[#63]` Crear `ChatPanel.vue` *(Closed)*
+  * `[#64]` Conectar `App.vue` con el socket del chat *(Closed)*
+  * `[#71]` Evitar que WASD mueva el avatar mientras escribes *(Closed)*
+
+#### #10 - Juego de mesa 1 (naves)
+* **Descripción:** Como usuario quiero que al entrar a la sala 2 poder jugar el juego de mesa.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Front):** 8
+* **Tareas:**
+  * `[#47]` Crear pantalla donde el usuario podrá jugar al juego y pantalla de Resultados tras la eliminación *(Closed)*
+  * `[#48]` Crear el avatar del jugador, los obstáculos y mapa, usando Vue junto con Phaser *(Closed)*
+  * `[#49]` Hacer que el avatar responda a las órdenes del jugador usando las teclas *(Closed)*
+  * `[#67]` Cuando el jugador entre en la sala de Juego1 del Lobby sea llevado al juego *(Closed)*
+
+#### #22 - Gestión de zonas y salas de contacto
+* **Descripción:** Como usuario, quiero saber cuándo entro en una zona de contacto y qué jugadores están en ella para poder comunicarme con ellos.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 1 / 3
+* **Tareas:**
+  * `[#59]` Detectar el cambio de zona y mostrarlo en el panel *(Closed)*
+  * `[#60]` Guardar la zona actual en `roomStore` y mostrar quién está en ella *(Closed)*
+  * `[#61]` Sincronizar la zona de cada jugador con el servidor *(Closed)*
+
+#### #27 - Estado de los usuarios
+* **Descripción:** Como usuario, quiero visualizar el estado de los demás jugadores para saber si están disponibles, en una llamada o jugando.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 2 / 3
+* **Tareas:**
+  * `[#44]` Funcionalidad para ver el estado de un jugador *(Closed)*
+
+#### #28 - Gestión de varias salas
+* **Descripción:** Como usuario, quiero poder elegir entre diferentes salas o espacios para acceder al lugar en el que quiero estar.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 1 / 3
+* **Tareas:**
+  * `[#46]` Crear `roomStore` en Pinia *(Closed)*
+  * `[#50]` Mostrar la zona actual *(Closed)*
+  * `[#58]` Panel lateral con los jugadores de cada zona con su aforo *(Closed)*
+
+#### #29 - Despliegue de Pixel Plaza mediante Docker
+* **Descripción:** Como desarrollador, quiero desplegar Pixel Plaza mediante Docker Compose para ejecutar la aplicación completa de forma sencilla y reproducible.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Front / Back):** 2 / 2
+* **Tareas:**
+  * `[#65]` Tener un Docker Compose preparado para el entorno de producción *(Closed)*
+  * `[#75]` Añadiendo la base de datos en entorno dev *(Closed)*
+
+#### #30 - Configuración de Nginx
+* **Descripción:** Como usuario, quiero acceder a Pixel Plaza mediante una conexión correctamente configurada para poder utilizar la aplicación y sus funcionalidades en tiempo real.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Front):** 5
+* **Tareas:**
+  * `[#37]` Preparar el Nginx para HTTPS *(Closed)*
+  * `[#38]` Crear certificados *(Closed)*
+
+#### #31 - Despliegue con HTTPS
+* **Descripción:** Como usuario, quiero acceder a Pixel Plaza mediante HTTPS para utilizar de forma segura las funcionalidades que necesitan cámara y micrófono.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front / Back):** 1 / 3 / 1
+* **Tareas:**
+  * `[#34]` Hacer el Docker de la aplicación *(Closed)*
+  * `[#35]` Crear la configuración de Nginx *(Closed)*
+  * `[#36]` Preparar el proyecto para desplegar *(Closed)*
+  * `[#42]` Configuración de Docker rootless en máquina *(Closed)*
+  * `[#51]` Implementar la configuración en la máquina real *(Closed)*
+  * `[#53]` Subir al GitHub instrucciones al README de cómo desplegar *(Closed)*
+  * `[#54]` Juntar la nueva configuración de Docker con lo que hay ya en `dev` *(Closed)*
+
+#### #55 - Juego de mesa 2 (batalla naval)
+* **Descripción:** Como usuario quiero poder jugar al minijuego de batalla naval.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front / Back):** 2 / 5 / 2
+* **Tareas:**
+  * `[#56]` Creación del juego en local sin Socket *(Closed)*
+  * `[#66]` Invitación a otro jugador *(Closed)*
+  * `[#72]` Batalla naval con Socket *(Closed)*
+  * `[#73]` Integración del juego al `MapScene` con Phaser *(Closed)*
+
+---
+
+### Sprint 3
+
+#### #8 - Proximidad entre usuarios
+* **Descripción:** Como usuario, quiero que la aplicación detecte cuándo otros usuarios están cerca de mi avatar.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Front):** 5
+* **Tareas:**
+  * `[#97]` Ver desplegable al acercarse a un usuario *(Closed)*
+  * `[#98]` Implementación de la videollamada mediante el desplegable al aproximarse a un jugador *(Closed)*
+  * `[#99]` Implementación de ver las puntuaciones de un jugador al acercarse a él *(Closed)*
+
+#### #9 - Videollamadas mediante WebRTC
+* **Descripción:** Como usuario, quiero realizar videollamadas con otros usuarios cercanos mediante WebRTC, pudiendo controlar mi cámara y micrófono.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 2 / 8
+* **Tareas:**
+  * `[#39]` Crear pantalla donde se harán las llamadas y comprobar su funcionamiento *(Closed)*
+  * `[#40]` Comprobar la comunicación entre jugadores de forma local, haciendo pruebas *(Closed)*
+  * `[#41]` Hacer que la zona de comunicación se conecte a esta pantalla y que dos jugadores se puedan comunicar *(Closed)*
+  * `[#45]` Mejorar el aspecto de la página para que encaje con la estética del proyecto *(Closed)*
+  * `[#74]` Hacer la configuración de la comunicación entre jugadores usando Coturn *(Closed)*
+  * `[#85]` Videollamadas en el videojuego de Batalla Naval *(Closed)*
+
+#### #11 - Indicadores de estado de usuario
+* **Descripción:** Como usuario, quiero visualizar si otros usuarios están disponibles o en videollamada.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 1 / 5
+* **Tareas:**
+  * `[#76]` Ver el estado de cada jugador *(Closed)*
+  * `[#83]` Ver el movimiento/dirección en tiempo real de los jugadores *(Closed)*
+
+#### #12 - Gestión de desconexiones
+* **Descripción:** Como usuario, quiero que los avatares dejen de aparecer cuando sus propietarios se desconecten.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 1 / 5
+* **Tareas:**
+  * `[#84]` Añadir un botón para abandonar Pixel Plaza *(Closed)*
+
+#### #13 - Controles de videollamada
+* **Descripción:** Como usuario, quiero poder activar y desactivar mi cámara y micrófono, así como finalizar la llamada.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 3 / 5
+* **Tareas:**
+  * `[#88]` Crear botones para que el jugador pueda silenciarse o apagar la cámara, y elegir a qué jugador llamar *(Closed)*
+  * `[#94]` Controles de videollamada del minijuego de batalla naval *(Closed)*
+  * `[#95]` Permisos en login del micro y la cámara *(Closed)*
+  * `[#96]` Implementar la opción de grabar pantalla *(Closed)*
+
+#### #14 - Gestión de salas o espacios independientes
+* **Descripción:** Como usuario, quiero poder acceder a diferentes salas para interactuar en distintos espacios virtuales.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 1 / 5
+* **Tareas:**
+  * `[#90]` Crear salas/room y asegurar la comunicación dentro de la misma sala *(Closed)*
+
+#### #21 - Aparición y desaparición de jugadores
+* **Descripción:** Como usuario, quiero ver cuándo otro jugador entra o sale del espacio para saber quién está conectado.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 1 / 3
+* **Tareas:**
+  * `[#89]` Guardar usuarios conectados al servidor y emit a la hora de registrarse, enviando a los jugadores conectados *(Closed)*
+  * `[#91]` Actualizar y reenviar la posición de los jugadores con `jugador:mover`, eliminar al usuario y emitir `usuario:salir` *(Closed)*
+  * `[#92]` Escuchar en Phaser los eventos de jugadores y crear avatar, nombre y estado (`crearJugador`) *(Closed)*
+  * `[#93]` Dibujar al jugador nuevo (`actualizarJugador`) y destruir sprite, nombre y estado al salir (`eliminarJugador`) *(Closed)*
+
+#### #23 - Clasificación de los juegos
+* **Descripción:** Como usuario, quiero consultar la clasificación de los juegos para comparar mis resultados con los de otros jugadores.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design / Front):** 2 / 2
+* **Tareas:**
+  * `[#77]` Pulir la base de datos para que guarde correctamente los datos del jugador sobre cada juego *(Closed)*
+  * `[#79]` Crear un desplegable donde se tomen los datos de la base de datos y haya una clasificación *(Closed)*
+
+#### #24 - Guardado de resultados de los juegos
+* **Descripción:** Como usuario, quiero que mis resultados de los juegos se guarden para poder consultarlos posteriormente en la clasificación.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Front / Back):** 3 / 2
+* **Tareas:**
+  * `[#68]` Diseño de la BDD *(Closed)*
+  * `[#69]` Implementación de la BDD en `docker-compose` *(Closed)*
+  * `[#70]` Creación del `Dockerfile` y carpeta con el `init.sql` *(Closed)*
+  * `[#86]` Vincular los juegos a la base de datos para guardar la información de cada jugador en cada juego *(Closed)*
+  * `[#87]` Crear una tabla de clasificación y que aparezca en la zona de clasificación del Lobby *(Closed)*
+
+#### #25 - Funcionalidades, estabilidad y despliegue (Salir de Pixel Plaza)
+* **Descripción:** Como usuario, quiero poder salir de Pixel Plaza para abandonar el espacio correctamente y dejar de aparecer como conectado.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (UX / Design / Front):** 1 / 1 / 3
+* **Tareas:**
+  * `[#82]` Añadir un botón para abandonar Pixel Plaza *(Closed)*
+
+#### #32 - Documentación de instalación y funcionamiento
+* **Descripción:** Como desarrollador, quiero disponer de documentación del proyecto para poder instalarlo, ejecutarlo y comprender cómo se comunican sus componentes.
+* **Estado:** Cerrada (`is_closed: true`) | **Puntos (Design):** 1
+* **Tareas:**
+  * `[#81]` Repasar la documentación, destacar el método de instalación en local y las funciones del proyecto *(Closed)*
+
+---
+
+## Historias de Usuario Descartadas / Fuera de Sprint (Backlog No Asignado)
+* `[#20]` **Validación y gestión de errores de entrada** *(Retirada del Sprint 3)*
+* `[#26]` **Gestión de errores y reconexión** *(Retirada del Sprint 3)*
+* `[#57]` **Configurando el entorno dev con Docker** *(Tarea suelta sin US asociada - Sprint 2)*
+```[cite: 1]
 
 [Taiga – Pixel Plaza G6](https://tree.taiga.io/project/a25guerodmar-pixel-plaza-g6/admin/project-profile/details)
 
