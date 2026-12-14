@@ -180,11 +180,45 @@ Socket.IO transporta la señalización de la llamada. Una vez establecida la con
 
 ### Integración entre Vue y Phaser
 
-La comunicación entre la capa de interfaz (Vue 3) y el motor gráfico (Phaser 3) se centraliza a través de **Pinia**, que actúa como única fuente de verdad (*single source of truth*) y puente reactivo entre ambos entornos:
+La integración entre la capa de interfaz (**Vue 3**) y el motor gráfico (**Phaser 3**) se articula mediante el componente `PhaserCanvas.vue`, encargado de crear y gestionar la instancia del juego dentro de la aplicación, y se centraliza a través de **Pinia**, que actúa como única fuente de verdad (*single source of truth*) y puente reactivo entre ambos entornos.
 
-* **Gestión de Pinia (Estado global):** Almacena la sesión del jugador local (`miUsuarioId`, `nombre`, `color`), el diccionario de jugadores conectados en el lobby y sus coordenadas, el historial del chat, las tablas de clasificación, el estado de las videollamadas WebRTC y qué panel modal debe mostrarse en pantalla.
-* **De Phaser a Vue (Eventos del mundo 2D):** Cuando el avatar entra en una zona interactiva del mapa (zona de clasificación, zona de contacto o recuadro de un juego), la escena de Phaser actualiza una bandera de estado en el *store* de Pinia (o emite un evento a través de un *EventBus* ligero). Vue reacciona mostrando el panel desplegable correspondiente o cambiando de vista. Asimismo, al moverse el avatar local, Phaser envía las coordenadas periódicamente al servicio de Socket.IO.
-* **De Vue / Socket.IO a Phaser (Sincronización y controles):** El cliente de Socket.IO actualiza directamente los *stores* de Pinia al recibir eventos del servidor (`lobby:jugadorEntró`, `lobby:jugadorMovido`, `lobby:jugadorSalió`). La escena de Phaser observa estos cambios mediante suscripciones de Pinia (`store.$subscribe` o `watch` de Vue) para instanciar, interpolar el movimiento o eliminar los *sprites* de otros jugadores, así como para pausar la captura de teclado en Phaser mientras el usuario escribe en el chat.
+Mientras Vue controla la interfaz, los paneles modales y la lógica de los distintos componentes de la aplicación, Phaser gestiona la escena principal (`MapScene`) para representar el mapa 2D, renderizar los avatares, controlar el movimiento de los jugadores y detectar las colisiones con las zonas interactivas del escenario.
+
+#### Comunicación de Vue hacia Phaser
+
+En el momento de inicializar el juego, Vue envía la configuración inicial a Phaser mediante las `props` del componente `PhaserCanvas.vue`:
+
+- `nom`: nombre del usuario que ha iniciado sesión.
+- `color`: color elegido para el avatar.
+- `posicionInicial`: coordenadas iniciales del jugador (propiedad opcional).
+
+Estos datos se transfieren al instanciar la escena `MapScene` para configurar y posicionar el avatar del jugador local.
+
+#### Comunicación de Phaser hacia Vue
+
+Phaser comunica lo que ocurre dentro del mundo 2D mediante eventos personalizados que `PhaserCanvas.vue` captura y retransmite al componente padre con `emit`, además de actualizar banderas de estado en Pinia:
+
+- `mapa-carregat`: informa de que el mapa ha finalizado su carga y envía los elementos detectados para que Vue registre las zonas en Pinia.
+- `canvi-zona`: notifica cuando el avatar entra o sale de una zona interactiva (zona de clasificación, zona de contacto o recuadro de un juego). Vue actualiza la zona actual del usuario y reacciona mostrando el panel desplegable o modal correspondiente, o bien cambiando de vista.
+- `posicio-jugador`: comunica las coordenadas $X$ e $Y$ actuales del avatar.
+
+#### Sincronización en tiempo real con Socket.IO
+
+La comunicación multijugador combina el servicio de Socket.IO, los *stores* de Pinia y la escena `MapScene`:
+
+- **Envío de estado local:** Cuando el jugador local se desplaza, `MapScene` envía periódicamente sus coordenadas al servidor a través de Socket.IO.
+- **Recepción y actualización reactiva:** Al recibir eventos del servidor (`lobby:jugadorEntró`, `lobby:jugadorMovido`, `lobby:jugadorSalió`), el cliente de Socket.IO actualiza directamente los *stores* de Pinia.
+- **Renderizado e interacción en Phaser:** La escena `MapScene` observa estos cambios mediante suscripciones reactivas (`store.$subscribe` o `watch` de Vue) para instanciar, interpolar el movimiento o eliminar los *sprites* de los demás jugadores en tiempo real, así como para pausar la captura de teclado en Phaser mientras el usuario escribe en el chat.
+
+#### Gestión del estado global mediante Pinia
+
+Pinia almacena y comparte los datos reactivos entre todos los componentes de Vue y la escena de Phaser a través de tres *stores* principales:
+
+- `user`: almacena los datos de sesión del jugador local (`miUsuarioId`, `nombre` / `nom` y `color` del avatar).
+- `room`: gestiona el diccionario de jugadores conectados en el lobby y sus coordenadas, las zonas del mapa, la zona actual del usuario, la ocupación de cada sala, las tablas de clasificación, el estado de las videollamadas WebRTC y el panel modal activo en pantalla.
+- `chat`: conserva el historial de mensajes del chat y permite compartir su contenido entre los distintos componentes de la interfaz.
+
+De este modo, Vue dirige la interfaz y el flujo de datos de la aplicación, Phaser controla la parte visual e interactiva del mapa, Pinia mantiene sincronizado el estado compartido y Socket.IO garantiza la comunicación en tiempo real entre todos los usuarios conectados.
 
 # Product Backlog — Pixel Plaza G6
 
